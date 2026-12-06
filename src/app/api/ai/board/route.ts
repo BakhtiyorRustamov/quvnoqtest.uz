@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStore, isActive, isDisabled } from '@/lib/store';
-import { tashkentToday } from '@/lib/tashkent';
+import { getStore, isDisabled, hasSupabase } from '@/lib/store';
 import { clientIp } from '@/lib/rateLimit';
 import { rateLimitStrict } from '@/lib/rateLimitDb';
-import { AI_LIMITS, FREE_AI_KEY } from '@/lib/ai';
+import { consumeQuota, refundQuota, type QuotaResult } from '@/lib/wallet';
 import { aiBoardConfigured, makeAiBoard } from '@/lib/aiBoard';
 import { sbAdmin, supabaseConfigured } from '@/lib/supabaseAdmin';
 
@@ -18,12 +17,9 @@ function queueVideo(question: string, lesson: unknown, lang: string, model: stri
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-/** Rough token cost of one board explanation, for pre-send gating. */
-const BOARD_TOKENS = 3500;
-
 /**
- * AI tutor "explain on the board": same user, rate limit and quota rules as
- * /api/ai (one board = one message + its tokens).
+ * AI tutor "explain on the board" (Mufassal). Same user and rate-limit rules as
+ * /api/ai; the plan quota (see src/lib/plans.ts) is what limits how many a user gets.
  */
 export async function POST(req: NextRequest) {
   if (isVideoKey(req)) {
@@ -52,22 +48,38 @@ export async function POST(req: NextRequest) {
   const context = typeof body.context === 'string' ? body.context.slice(0, 900) : undefined;
   if (!question) return NextResponse.json({ error: 'empty' }, { status: 400 });
 
-  const paid = isActive(user);
-  const date = paid ? tashkentToday() : FREE_AI_KEY;
-  const usage = await store.getAiUsage(date);
-  if (usage.messages >= AI_LIMITS.messages) return NextResponse.json({ error: 'limit_messages', usage, limits: AI_LIMITS }, { status: 429 });
-  if (AI_LIMITS.tokens - usage.tokens < BOARD_TOKENS) return NextResponse.json({ error: 'limit_tokens', usage, limits: AI_LIMITS }, { status: 429 });
+  // Mufassal quota (Free: 2 per 3 days · Pro: 2/day · Pro Plus: 100/day). Fails
+  // closed: an unmetered board is the most expensive thing on the site.
+  let slot: QuotaResult | null = null;
+  if (hasSupabase()) {
+    try {
+      slot = await consumeQuota(user, 'detailed');
+    } catch (e) {
+      console.error('[ai-board] quota check failed', (e as Error).message);
+      return NextResponse.json({ error: 'quota_unavailable' }, { status: 503 });
+    }
+    if (!slot.allowed) {
+      return NextResponse.json(
+        { error: 'limit_detailed', plan: slot.plan, limit: slot.limit, used: slot.used, resetAt: slot.resetAt },
+        { status: 429 }
+      );
+    }
+  }
 
   const lang = ['uz', 'ru', 'en'].includes(user.locale) ? user.locale : 'uz';
   try {
     const { lesson, model, tokens, errors } = await makeAiBoard({ question, context, lang, grade: user.grade || 11, voice: body.voice === true });
-    await store.addAiUsage(date, 1, tokens);
     queueVideo(question, lesson, lang, model);
-    console.log(JSON.stringify({ evt: 'ai_board', user: user.publicId, date, model, tokens, failed: errors }));
-    return NextResponse.json({ lesson, model, ...(process.env.NODE_ENV === 'development' && errors.length && { failed: errors }), usage: { messages: usage.messages + 1, tokens: usage.tokens + tokens }, limits: AI_LIMITS });
+    console.log(JSON.stringify({ evt: 'ai_board', user: user.publicId, plan: slot?.plan, model, tokens, failed: errors }));
+    return NextResponse.json({
+      lesson,
+      model,
+      ...(process.env.NODE_ENV === 'development' && errors.length && { failed: errors }),
+      quota: slot && { plan: slot.plan, limit: slot.limit, used: slot.used }
+    });
   } catch (e) {
-    const spent = (e as { tokens?: number }).tokens ?? 0;
-    if (spent) await store.addAiUsage(date, 0, spent);
+    // the user got nothing, so the slot is given back
+    await refundQuota(slot?.eventId ?? null);
     console.error('[ai-board] failed', (e as Error).message);
     return NextResponse.json({ error: 'upstream' }, { status: 502 });
   }

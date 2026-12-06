@@ -17,6 +17,7 @@ import ContactButton from '@/components/ui/ContactButton';
 import DashboardStats from '@/components/dashboard/DashboardStats';
 import Leaderboard from '@/components/dashboard/Leaderboard';
 import OlympiadSection from '@/components/dashboard/OlympiadSection';
+import WalletCard from '@/components/billing/WalletCard';
 
 const EMAIL_NOTE = {
   uz: 'Har bir hisob elektron pochta manziliga biriktiriladi. Obuna (pullik) hisobingizga istalgan qurilmadan shu email orqali kirishingiz mumkin.',
@@ -75,8 +76,10 @@ export default function ProfilePage() {
           <div className="text-xs font-extrabold uppercase tracking-wide text-ink/50">{t('idLabel')}</div>
           <div className="mt-1 text-lg font-semibold tracking-wider text-brand-purple">{user?.publicId ?? '…'}</div>
           {user?.email && <div className="mt-1.5 text-sm font-bold text-brand-green">✉️ {user.email}</div>}
-          {user?.isPaid && user.paidUntil && <div className="mt-1 text-sm font-bold text-brand-green">✅ {new Date(user.paidUntil).toLocaleDateString()} ⏳</div>}
         </div>
+
+        {/* plan, balance, today's usage, top-up */}
+        <WalletCard />
 
         {/* grade (FR-PRF-2): the two tracks */}
         <label className="mt-5 block">

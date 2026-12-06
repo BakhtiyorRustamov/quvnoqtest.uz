@@ -23,11 +23,14 @@ import { useReveal, useScrollProgress, useScrolledPast, useSmoothScroll } from '
 const GRADE_COLORS = ['#F39A1F', '#1FA7E0', '#8DC63F', '#C2298A', '#5A2D82'];
 const gradeColor = (n: number) => GRADE_COLORS[(n - 1) % GRADE_COLORS.length];
 
-/** glass-card accent, one per row of three (Task 2). */
+/** glass-card accent, one per landing track. */
 const ROW_ACCENTS = ['#f39a1f', '#06b6d4', '#7c3aed', '#10b981'];
 const accentFor = (n: number) => ROW_ACCENTS[Math.floor((n - 1) / 3) % ROW_ACCENTS.length];
 
 type Phase = 'logo' | 'rise' | 'grades';
+
+/** The landing page offers two tracks: Boshlangʻich sinf (grade 1) and Yuqori sinf (grade 11). */
+const LANDING_GRADES = GRADES.filter((g) => g.grade === 1 || g.grade === 11);
 
 /** Subject card inside the opened grade book — glass styling that mirrors the
  *  grade grid (accent glow, cursor tilt, name pill, ▶/🚧 badge). The white sketch
@@ -70,7 +73,7 @@ function SubjectChip({
       }}
       onClick={() => onPick(s)}
       aria-label={pick(s.name, locale)}
-      className={`glass relative block h-full min-h-[64px] w-full overflow-hidden rounded-xl text-white shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 ${
+      className={`glass relative block h-full w-full overflow-hidden rounded-xl text-white shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70 ${
         unlocked ? 'ring-2 ring-brand-green/80' : ''
       }`}
       style={{ rotateX: rx, rotateY: ry, transformPerspective: 700 }}
@@ -82,7 +85,7 @@ function SubjectChip({
       {/* subject NAME — big and centred (the little sketch icon is intentionally
           dropped so the name is the clear, readable focus of each card) */}
       <span className="relative z-10 flex h-full items-center justify-center px-2 py-2.5">
-        <span className="line-clamp-3 text-center text-[19px] font-black leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)] sm:text-[13.5px]">
+        <span className="line-clamp-3 text-center text-[15px] font-black leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]">
           {pick(s.name, locale)}
         </span>
       </span>
@@ -241,27 +244,35 @@ export default function Landing() {
           <section className="relative z-10 px-4 pb-10 pt-3 sm:pt-4">
             <ParticleField count={40} />
 
-            {/* logo + language toggle — plain, in the page flow (no bar).
-               On mobile they stack: switcher top-right, logo just below it. */}
+            {/* logos (left) — plain, in the page flow (no bar).
+               MoviyDaftar is the primary brand, so it is bigger than QuvnoqTest. */}
             <motion.div
               initial={{ opacity: 0, y: -12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="relative z-10 mx-auto flex max-w-6xl flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-0"
+              className="relative z-10 mx-auto flex max-w-6xl items-start justify-between gap-3"
             >
               {/* plain logo (no button chrome) — still routes to the dashboard */}
               <Link
                 href="/dashboard"
                 aria-label={t('landing.goToDashboard')}
                 title={t('landing.goToDashboard')}
-                className="order-2 flex w-[170px] flex-col items-center sm:order-1 sm:w-[200px]"
+                className="flex min-w-0 flex-col items-center gap-2"
               >
-                <MoviyDaftarLogo onDark size="sm" className="mb-2" />
-                <AnimatedLogo onDark className="w-[78%] opacity-90" />
+                <MoviyDaftarLogo onDark size="xl" />
+                <AnimatedLogo onDark small className="opacity-90" />
               </Link>
-              <div className="order-1 self-end sm:order-2 sm:self-auto">
-                <LangSwitcher />
-              </div>
+            </motion.div>
+
+            {/* language toggle — flush against the right wall of the screen, slightly faint
+               (25% transparent) until hovered so it doesn't compete with the logos */}
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="absolute right-0 top-3 z-20 sm:top-4"
+            >
+              <LangSwitcher imgClassName="h-[29px] sm:h-[32px] opacity-75 hover:opacity-100" />
             </motion.div>
 
             <div className="relative z-10 mx-auto mt-12 max-w-3xl text-center sm:mt-10">
@@ -273,17 +284,15 @@ export default function Landing() {
               </h1>
             </div>
 
-            {/* grade glass cards */}
-            <div className="relative z-10 mx-auto mt-12 grid max-w-3xl grid-cols-3 gap-3 sm:gap-5">
-              {GRADES.map((g, i) => (
+            {/* the two tracks: Boshlangʻich sinf (grade 1…) and Yuqori sinf (grade 11) */}
+            <div className="relative z-10 mx-auto mt-12 grid max-w-2xl grid-cols-2 gap-3 sm:gap-6">
+              {LANDING_GRADES.map((g, i) => (
                 <GlassCard
                   key={g.grade}
                   grade={g.grade}
                   index={i}
                   accent={accentFor(g.grade)}
                   label={t('common.grade', { n: g.grade })}
-                  locked={g.grade !== 1}
-                  comingSoon={t('common.comingSoon')}
                   onOpen={(n) => {
                     play('pop');
                     setOpenGrade(n);
@@ -340,7 +349,7 @@ export default function Landing() {
           {openDef && (
             <motion.div
               key="grade-panel"
-              className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6"
+              className="fixed inset-0 z-50 flex items-center justify-center p-3 pt-[calc(var(--app-top)+0.75rem)] sm:p-6 sm:pt-[calc(var(--app-top)+1.5rem)]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -352,7 +361,7 @@ export default function Landing() {
                 animate={{ scale: 1, y: 0, opacity: 1 }}
                 exit={{ scale: 0.9, y: 10, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-                className="relative flex h-[94vh] w-full max-w-5xl flex-col overflow-hidden shadow-2xl sm:h-[92vh]"
+                className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden shadow-2xl"
                 style={{ borderRadius: 24, background: gradeColor(openDef.grade) }}
               >
                 {/* opening front cover */}
@@ -374,8 +383,9 @@ export default function Landing() {
                 )}
 
                 {/* inside of the book: dark glass pages with the subjects.
-                    The panel is near-fullscreen and the tiles are compact so the
-                    whole list fits without scrolling on normal screens. */}
+                    The panel hugs its content and starts below Telegram's own
+                    Close / ⋯ buttons; the tiles are compact so the whole list
+                    fits on most screens (it scrolls inside the panel otherwise). */}
                 <div
                   className="relative flex min-h-0 flex-1 flex-col p-3 sm:p-5"
                   style={{ background: `radial-gradient(100% 55% at 50% 0%, ${gradeColor(openDef.grade)}33, transparent 62%), linear-gradient(180deg, #101f4a, #0a1330)` }}
@@ -391,15 +401,15 @@ export default function Landing() {
                     </button>
                   </div>
 
-                  {/* subject grid — fills the panel; only scrolls on very short screens */}
-                  <div className="relative min-h-0 flex-1">
+                  {/* subject grid — fixed-height tiles; scrolls inside the panel only if it doesn't fit */}
+                  <div className="relative flex min-h-0 flex-1 flex-col">
                     <motion.div
                       ref={gridRef}
                       onScroll={onGridScroll}
                       initial="hidden"
                       animate="show"
                       variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: reduce ? 0 : 0.45 } } }}
-                      className="grid h-full auto-rows-fr grid-cols-2 gap-2 overflow-y-auto overscroll-contain px-0.5 pb-2 sm:grid-cols-4 sm:gap-2.5"
+                      className="grid min-h-0 flex-1 auto-rows-[72px] grid-cols-2 content-start gap-2 overflow-y-auto overscroll-contain px-0.5 pb-2 sm:auto-rows-[88px] sm:grid-cols-4 sm:gap-2.5"
                       style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
                     >
                       {openDef.subjects.map((s) => (

@@ -221,6 +221,8 @@ export type UserRow = {
   locale: string;
   paidUntil: string | null;
   isPaid: boolean;
+  plan: string;
+  balance: number;
   disabledAt: string | null;
   strikes: number;
   createdAt: string;
@@ -232,7 +234,7 @@ export async function listUsers(opts: { search?: string; limit?: number; offset?
   const sb = sbAdmin();
   let q = sb
     .from('users')
-    .select('id, public_id, name, phone, email, grade, locale, paid_until, disabled_at, strikes, created_at')
+    .select('id, public_id, name, phone, email, grade, locale, paid_until, plan, balance, disabled_at, strikes, created_at')
     .order('created_at', { ascending: false })
     .range(opts.offset ?? 0, (opts.offset ?? 0) + (opts.limit ?? 100) - 1);
 
@@ -273,6 +275,8 @@ export async function listUsers(opts: { search?: string; limit?: number; offset?
     locale: r.locale,
     paidUntil: r.paid_until,
     isPaid: !!r.paid_until && new Date(r.paid_until).getTime() > now,
+    plan: r.plan ?? 'free',
+    balance: Number(r.balance ?? 0),
     disabledAt: r.disabled_at,
     strikes: r.strikes ?? 0,
     createdAt: r.created_at,

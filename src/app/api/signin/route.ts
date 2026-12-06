@@ -4,6 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
+import { clientIp } from '@/lib/rateLimit';
+import { rateLimitStrict } from '@/lib/rateLimitDb';
 
 const MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -31,6 +33,10 @@ cookieStore.set({
 }
 
 export async function POST(req: NextRequest) {
+// Sign-in by public ID / e-mail / phone is guessable, so brake enumeration.
+if (!(await rateLimitStrict(`signin:${clientIp(req)}`, 8, 900))) {
+  return NextResponse.json({ ok: false, error: 'rate_limited' }, { status: 429 });
+}
 const body = await req.json().catch(() => ({}));
 const identifier = (body.identifier || '').toString().trim();
 if (!identifier) return NextResponse.json({ ok: false, error: 'missing_identifier' }, { status: 400 });

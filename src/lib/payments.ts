@@ -1,22 +1,19 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { sbAdmin, RECEIPTS_BUCKET } from './supabaseAdmin';
-import {
-  checkReceipt,
-  normaliseReceipt,
-  hammingDistance,
-  DHASH_MATCH_DISTANCE,
-  FLAG_BELOW,
-  type ReceiptVerdict
-} from './receipt';
 
 export { PRICE_UZS, SUBSCRIPTION_DAYS, CARDS, CARD_HOLDER, MAX_UPLOAD_BYTES, isCardTarget } from './pricing';
-import { PRICE_UZS, SUBSCRIPTION_DAYS, isCardTarget } from './pricing';
+import { SUBSCRIPTION_DAYS, isCardTarget } from './pricing';
+import { isValidTopup, type PlanKey } from './plans';
+import { creditWallet, setUserPlan, settleUser } from './wallet';
 
 export type SubmitResult =
   | {
       ok: true;
-      paidUntil: string;
+      /** end of the running plan block (null when no plan is running) */
+      paidUntil: string | null;
+      balance: number;
+      plan: PlanKey;
       flagged: boolean;
       paymentId: string;
       score: number;
@@ -29,6 +26,7 @@ export type SubmitResult =
         | 'account_disabled'
         | 'rate_limited'
         | 'bad_card'
+        | 'bad_amount'
         | 'not_a_receipt'
         | 'duplicate'
         | 'storage_failed'
@@ -39,73 +37,41 @@ export type SubmitResult =
     };
 
 /**
- * How many receipts may be submitted per user per day. Someone who genuinely
- * mis-uploads needs two or three tries; nobody needs twelve.
+ * Safety cap on receipts per user per day. Deliberately generous: any upload
+ * is accepted, so this only stops runaway scripts.
  */
-const MAX_SUBMISSIONS_PER_DAY = 3;
+const MAX_SUBMISSIONS_PER_DAY = 50;
 
 /**
- * Looks for a receipt image that has been submitted before, by anyone.
+ * Handles a top-up receipt end to end: validate, de-duplicate, store, credit.
  *
- * The realistic fraud here is not forgery — it is one real receipt screenshot
- * circulating in a class group chat. An exact-file match is caught by the
- * unique index on receipt_sha256; this catches the same picture after it has
- * been cropped, resized or recompressed.
- */
-async function findDuplicate(
-  verdict: ReceiptVerdict
-): Promise<{ id: string; user_id: string; kind: 'exact' | 'similar' } | null> {
-  const sb = sbAdmin();
-
-  const { data: exact } = await sb
-    .from('payments')
-    .select('id, user_id')
-    .eq('receipt_sha256', verdict.sha256)
-    .limit(1)
-    .maybeSingle();
-  if (exact) return { id: exact.id, user_id: exact.user_id, kind: 'exact' };
-
-  if (!verdict.dhash) return null;
-
-  // Perceptual hashes cannot be compared in SQL, so scan recent ones. At this
-  // product's scale (hundreds of payments a month) this stays cheap; if it ever
-  // grows, move to a bit-sampled index or a pg_bktree extension.
-  const { data: recent } = await sb
-    .from('payments')
-    .select('id, user_id, receipt_dhash')
-    .not('receipt_dhash', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(5000);
-
-  for (const row of recent ?? []) {
-    if (hammingDistance(verdict.dhash, row.receipt_dhash as string) <= DHASH_MATCH_DISTANCE) {
-      return { id: row.id, user_id: row.user_id, kind: 'similar' };
-    }
-  }
-  return null;
-}
-
-/**
- * Handles a receipt upload end to end: validate, de-duplicate, store, unlock.
- *
- * Access is granted immediately on a passing check. This is intentional — the
- * money is verified later by reconciling monthly totals against the bank cards,
- * not by inspecting each image. Making a paying child wait for manual review
- * would cost far more than the occasional bad receipt does.
+ * The declared amount is credited to the wallet immediately (and the chosen plan
+ * started if it is affordable). This is intentional — the money is verified
+ * later by spot-checking receipts / reconciling against the bank cards in the
+ * admin panel, where a rejected payment can be clawed back out of the balance.
+ * Making a paying child wait for manual review would cost far more than the
+ * occasional bad receipt does.
  */
 export async function submitReceipt(params: {
   userId: string;
   disabledAt: string | null;
   cardTarget: string;
+  /** UZS the user says they transferred */
+  amount: number;
+  /** plan to start with this top-up (optional) */
+  plan?: PlanKey;
   file: Buffer;
+  /** content type reported by the browser (informational only) */
+  mime?: string | null;
   promoCode?: string;
   ip: string | null;
   userAgent: string | null;
 }): Promise<SubmitResult> {
-  const { userId, disabledAt, cardTarget, file, promoCode, ip, userAgent } = params;
+  const { userId, disabledAt, cardTarget, amount, plan, file, mime, promoCode, ip, userAgent } = params;
 
   if (disabledAt) return { ok: false, error: 'account_disabled' };
   if (!isCardTarget(cardTarget)) return { ok: false, error: 'bad_card' };
+  if (!isValidTopup(amount)) return { ok: false, error: 'bad_amount' };
 
   const sb = sbAdmin();
 
@@ -118,69 +84,72 @@ export async function submitReceipt(params: {
     .gte('created_at', since);
   if ((count ?? 0) >= MAX_SUBMISSIONS_PER_DAY) return { ok: false, error: 'rate_limited' };
 
-  const verdict = await checkReceipt(file);
-  if (!verdict.ok) {
-    return { ok: false, error: 'not_a_receipt', reasons: verdict.reasons, score: verdict.score };
-  }
-
-  const dup = await findDuplicate(verdict);
-  if (dup) return { ok: false, error: 'duplicate' };
-
-  // Strip EXIF (camera photos can carry GPS) and normalise to JPEG.
-  let normalised: Buffer;
-  try {
-    normalised = await normaliseReceipt(file);
-  } catch {
-    return { ok: false, error: 'not_a_receipt', reasons: ['undecodable'], score: 0 };
-  }
-
+  // Any file is accepted as a receipt: no type, content or duplicate checks.
+  // Payments are reconciled afterwards in the admin panel, where a bad one can
+  // be clawed back.
+  const contentType = (mime || 'application/octet-stream').slice(0, 100);
+  const sha256 = createHash('sha256').update(file).digest('hex');
   const paymentId = randomUUID();
-  const path = `${userId}/${paymentId}.jpg`;
+  const path = `${userId}/${paymentId}`;
   const promoDays = await resolvePromoDays(userId, promoCode);
-  const grantedDays = promoDays ?? SUBSCRIPTION_DAYS;
 
-  const { error: upErr } = await sb.storage.from(RECEIPTS_BUCKET).upload(path, normalised, {
-    contentType: 'image/jpeg',
+  const { error: upErr } = await sb.storage.from(RECEIPTS_BUCKET).upload(path, file, {
+    contentType,
     upsert: false
   });
-  if (upErr) return { ok: false, error: 'storage_failed' };
+  if (upErr) {
+    console.error('[payments] upload failed', upErr);
+    return { ok: false, error: 'storage_failed' };
+  }
 
   const { data: before } = await sb.from('users').select('paid_until').eq('id', userId).maybeSingle();
-  const flagged = verdict.score < FLAG_BELOW;
 
   const { error: insErr } = await sb.from('payments').insert({
     id: paymentId,
     user_id: userId,
-    amount: PRICE_UZS,
+    amount,
+    plan: plan && plan !== 'free' ? plan : null,
     card_target: cardTarget,
     receipt_path: path,
-    receipt_mime: 'image/jpeg',
-    receipt_bytes: normalised.length,
-    receipt_sha256: verdict.sha256,
-    receipt_dhash: verdict.dhash,
-    check_score: verdict.score,
-    check_reasons: { reasons: verdict.reasons, metrics: verdict.metrics },
-    status: flagged ? 'needs_review' : 'auto_approved',
-    granted_days: grantedDays,
+    receipt_mime: contentType,
+    receipt_bytes: file.length,
+    receipt_sha256: sha256,
+    status: 'auto_approved',
+    granted_days: promoDays ?? 0,
     paid_until_before: before?.paid_until ?? null,
     ip,
     user_agent: userAgent?.slice(0, 300) ?? null
   });
 
   if (insErr) {
-    // Unique violation on receipt_sha256 — another request won the race.
     await sb.storage.from(RECEIPTS_BUCKET).remove([path]);
-    if ((insErr as { code?: string }).code === '23505') return { ok: false, error: 'duplicate' };
+    console.error('[payments] insert failed', insErr);
     return { ok: false, error: 'server_error' };
   }
 
-  const { data: paidUntil, error: grantErr } = await sb.rpc('grant_days', {
-    p_user: userId,
-    p_days: grantedDays
-  });
-  if (grantErr) return { ok: false, error: 'server_error' };
+  // Credit the wallet (idempotent per payment). A valid promo code adds its free
+  // days first, so a plan chosen with this top-up is not charged for a block the
+  // promo already covers. If anything fails the payment row is removed again so
+  // the user can retry with the same screenshot.
+  let state: Awaited<ReturnType<typeof settleUser>>;
+  try {
+    await creditWallet(userId, amount, 'topup', { paymentId, note: `${cardTarget}` });
 
-  await sb.from('payments').update({ paid_until_after: paidUntil }).eq('id', paymentId);
+    if (promoDays) {
+      const { error: grantErr } = await sb.rpc('grant_days', { p_user: userId, p_days: promoDays });
+      if (grantErr) throw grantErr;
+    }
+
+    state = plan && plan !== 'free' ? await setUserPlan(userId, plan) : await settleUser(userId);
+  } catch (e) {
+    console.error('[payments] credit failed', e);
+    await sb.from('payments').delete().eq('id', paymentId);
+    await sb.storage.from(RECEIPTS_BUCKET).remove([path]);
+    return { ok: false, error: 'server_error' };
+  }
+
+  const { data: after } = await sb.from('users').select('paid_until, plan, balance').eq('id', userId).maybeSingle();
+  await sb.from('payments').update({ paid_until_after: after?.paid_until ?? null }).eq('id', paymentId);
 
   if (promoDays) {
     const promoKey = promoCode!.trim().toUpperCase();
@@ -200,17 +169,19 @@ export async function submitReceipt(params: {
         used_count: (promoRow?.used_count ?? 0) + 1
       }).eq('code', promoKey);
     } catch {
-      /* Ignore duplicate/redemption races; access was already granted for this payment. */
+      /* Ignore duplicate/redemption races; the days were already granted for this payment. */
     }
   }
 
   return {
     ok: true,
-    paidUntil: paidUntil as string,
-    flagged,
+    paidUntil: (after?.paid_until as string | null) ?? state?.paidUntil ?? null,
+    balance: Number(after?.balance ?? state?.balance ?? 0),
+    plan: ((after?.plan as PlanKey | undefined) ?? state?.plan ?? 'free') as PlanKey,
+    flagged: false,
     paymentId,
-    score: verdict.score,
-    reasons: verdict.reasons
+    score: 100,
+    reasons: []
   };
 }
 

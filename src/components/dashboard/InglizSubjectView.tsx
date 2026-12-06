@@ -29,7 +29,7 @@ export default function InglizSubjectView() {
   const t = useTranslations();
   const locale = useLocale();
   const { user, ensureUser } = useUser();
-  const isPaid = user?.isPaid ?? false;
+  const isPaid = true; // every lesson, game and test is open — Free is limited per day (useQuota), not locked
   const [progress, setProgress] = useState<ProgressRow[]>([]);
 
   useEffect(() => {

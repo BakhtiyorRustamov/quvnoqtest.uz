@@ -30,6 +30,11 @@ function PanelIcon({ open }: { open: boolean }) {
   );
 }
 
+/** Where the rail starts (below Telegram's own overlay, clear of the Back button).
+ *  The collapsed handle and the panel's close button share this anchor and the
+ *  same 52×48 footprint, so the toggle never jumps when the rail opens/closes. */
+const RAIL_TOP = 'calc(var(--app-top) + 4.5rem)';
+
 /**
  * App-wide side rail (every page except the admin area): profile page, sound and
  * language. The language switch is hidden for the senior track (Yuqori sinf),
@@ -46,12 +51,13 @@ export default function AppSidebar() {
 
   return (
     <>
-      {/* collapsed handle: half-tucked behind the left edge, vertically centred */}
+      {/* collapsed handle: half-tucked behind the left edge, at the top of the rail */}
       <button
         onClick={() => setOpen(true)}
         aria-label={pick(LABEL.open, locale)}
         aria-expanded={open}
-        className={`fixed left-0 top-1/2 z-[60] -translate-y-1/2 rounded-r-2xl border-2 border-l-0 border-[#2BC4D6]/70 bg-[#141a2e] py-3 pl-1.5 pr-2 text-[#38D6E6] shadow-[0_6px_20px_rgba(20,26,46,0.35)] transition-transform hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#38D6E6]/40 ${open ? 'pointer-events-none opacity-0' : ''}`}
+        style={{ top: RAIL_TOP }}
+        className={`fixed left-0 z-[60] flex h-12 w-[52px] items-center justify-center rounded-r-2xl border-2 border-l-0 border-[#2BC4D6]/70 bg-[#141a2e] text-[#38D6E6] shadow-[0_6px_20px_rgba(20,26,46,0.35)] transition-transform hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#38D6E6]/40 ${open ? 'pointer-events-none opacity-0' : ''}`}
       >
         <PanelIcon open={false} />
       </button>
@@ -60,16 +66,17 @@ export default function AppSidebar() {
         {open && (
           <>
             <motion.div className="fixed inset-0 z-[60] bg-ink/30" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <div className="pointer-events-none fixed inset-y-0 left-0 z-[61] flex items-center">
+            <div className="pointer-events-none fixed left-0 z-[61]" style={{ top: RAIL_TOP }}>
             <motion.nav
               aria-label="Menu"
-              className="pointer-events-auto flex flex-col items-center gap-3 rounded-r-3xl border-2 border-l-0 border-[#2BC4D6]/50 bg-[#141a2e] px-3 py-4 text-white shadow-2xl"
+              className="pointer-events-auto flex flex-col items-center gap-3 rounded-r-3xl border-2 border-l-0 border-[#2BC4D6]/50 bg-[#141a2e] px-3 pb-4 text-white shadow-2xl"
               initial={{ x: -120 }}
               animate={{ x: 0 }}
               exit={{ x: -120 }}
               transition={{ type: 'spring', stiffness: 320, damping: 30 }}
             >
-              <button onClick={() => setOpen(false)} aria-label={pick(LABEL.close, locale)} className="rounded-xl p-1 text-[#38D6E6] hover:bg-white/10">
+              {/* close button: same footprint + position as the collapsed handle (the nav's px-3 is cancelled with -ml-3) */}
+              <button onClick={() => setOpen(false)} aria-label={pick(LABEL.close, locale)} className="-ml-3 flex h-11 w-[50px] shrink-0 items-center justify-center self-start rounded-xl text-[#38D6E6] hover:bg-white/10">
                 <PanelIcon open />
               </button>
               <div className="h-px w-10 bg-white/15" />
@@ -95,9 +102,9 @@ export default function AppSidebar() {
                 <span className="text-[11px] font-black text-white/80">{pick(LABEL.sound, locale)}</span>
               </div>
               {!senior && (
-                <div className="flex flex-col items-center gap-1 rounded-2xl bg-white/95 px-1.5 py-1.5">
-                  <LangSwitcher align="left" imgClassName="h-8" />
-                  <span className="text-[11px] font-black text-ink/70">{pick(LABEL.lang, locale)}</span>
+                <div className="flex flex-col items-center gap-1 rounded-2xl px-1.5 py-1.5 hover:bg-white/10">
+                  <LangSwitcher align="left" openUp imgClassName="h-8" />
+                  <span className="text-[11px] font-black text-white/80">{pick(LABEL.lang, locale)}</span>
                 </div>
               )}
             </motion.nav>

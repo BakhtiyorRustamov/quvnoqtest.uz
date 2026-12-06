@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import BackBar from '@/components/ui/BackBar';
 import { api } from '@/lib/client';
 import { MdMark } from '@/components/brand/MoviyDaftarLogo';
-import { BOARD_TEXT, BoardMessage, chatTurns, requestBoard, voiceHint, type ChatMsg } from './BoardExplainer';
+import { BOARD_TEXT, BoardMessage, boardErrorText, chatTurns, requestBoard, voiceHint, type ChatMsg } from './BoardExplainer';
 import MicButton from './MicButton';
 import { useUser } from '@/components/providers/UserProvider';
 
@@ -80,13 +80,10 @@ export default function AiChat() {
       setMsgs((m) => m.map((x) => (x.role === 'board' && x.id === id ? { ...x, ...patch } : x)));
     if (ok && data?.lesson) {
       update({ state: 'ready', lesson: data.lesson });
-      if (data.usage) {
-        setUsage(data.usage);
-        if (data.usage.messages >= limits.messages || data.usage.tokens >= limits.tokens - 60) setLimitHit(true);
-      }
     } else {
-      update({ state: 'error', error: status === 429 ? tb.limit : status === 501 ? tb.off : tb.error });
-      if (status === 429) setLimitHit(true);
+      update({ state: 'error', error: boardErrorText(tb, { status, data }, locale) });
+      // only the shared AI budget locks the whole chat; a Mufassal limit blocks just Mufassal
+      if (status === 429 && data?.error !== 'limit_detailed') setLimitHit(true);
     }
   }
 

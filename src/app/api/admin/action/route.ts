@@ -5,6 +5,7 @@ import { sbAdmin } from '@/lib/supabaseAdmin';
 import { clientIp } from '@/lib/rateLimit';
 import { sameOrigin } from '@/lib/origin';
 import { notifyUserRejected } from '@/lib/userNotify';
+import { isPlanKey } from '@/lib/plans';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -77,6 +78,35 @@ export async function POST(req: NextRequest) {
             p_until: pay.paid_until_before
           });
         }
+        // Claw back the money this receipt credited to the wallet (once). If the
+        // user already spent it the balance goes negative and the running block ends.
+        let clawed = 0;
+        if (body.clawback === true) {
+          const { data: topup } = await sb
+            .from('wallet_ledger')
+            .select('amount')
+            .eq('payment_id', id)
+            .eq('kind', 'topup')
+            .maybeSingle();
+          const { data: already } = await sb
+            .from('wallet_ledger')
+            .select('id')
+            .eq('payment_id', id)
+            .eq('kind', 'clawback')
+            .maybeSingle();
+          if (topup && !already) {
+            clawed = Number(topup.amount) || 0;
+            if (clawed > 0) {
+              await sb.rpc('wallet_credit', {
+                p_user: pay.user_id,
+                p_amount: -clawed,
+                p_kind: 'clawback',
+                p_payment: id,
+                p_note: str(body.note, 200) ?? 'receipt rejected'
+              });
+            }
+          }
+        }
         if (body.strike === true) {
           const { data: u } = await sb.from('users').select('strikes').eq('id', pay.user_id).maybeSingle();
           await sb
@@ -90,7 +120,7 @@ export async function POST(req: NextRequest) {
           action: 'payment.reject',
           targetType: 'payment',
           targetId: id,
-          detail: { revoke: body.revoke === true, strike: body.strike === true },
+          detail: { revoke: body.revoke === true, strike: body.strike === true, clawedBack: clawed },
           ip
         });
         return NextResponse.json({ ok: true });
@@ -104,6 +134,33 @@ export async function POST(req: NextRequest) {
         const { data } = await sb.rpc('grant_days', { p_user: id, p_days: n });
         await audit({ action: 'user.extend', targetType: 'user', targetId: id, detail: { days: n }, ip });
         return NextResponse.json({ ok: true, paidUntil: data });
+      }
+
+      case 'user.credit': {
+        // manual wallet adjustment (+ add / − remove), e.g. a goodwill top-up or a correction
+        const id = uuid(body.userId);
+        if (!id) return bad('bad_id');
+        const amount = Math.trunc(Number(body.amount));
+        if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 10_000_000) return bad('bad_amount');
+        const { data } = await sb.rpc('wallet_credit', {
+          p_user: id,
+          p_amount: amount,
+          p_kind: 'adjust',
+          p_payment: null,
+          p_note: str(body.note, 200) ?? 'admin adjustment'
+        });
+        await audit({ action: 'user.credit', targetType: 'user', targetId: id, detail: { amount, note: str(body.note, 200) }, ip });
+        return NextResponse.json({ ok: true, balance: data });
+      }
+
+      case 'user.setPlan': {
+        // sets the plan directly (no charge); pair with "Add days" for complimentary access
+        const id = uuid(body.userId);
+        if (!id) return bad('bad_id');
+        if (!isPlanKey(body.plan)) return bad('bad_plan');
+        await sb.from('users').update({ plan: body.plan, next_plan: null, auto_renew: true }).eq('id', id);
+        await audit({ action: 'user.setPlan', targetType: 'user', targetId: id, detail: { plan: body.plan }, ip });
+        return NextResponse.json({ ok: true });
       }
 
       case 'user.setExpiry': {

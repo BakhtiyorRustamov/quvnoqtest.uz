@@ -22,7 +22,8 @@ export default function AnimatedLogo({
   drawIn = false,
   className = '',
   onDark = false,
-  compact = false
+  compact = false,
+  small = false
 }: {
   drawIn?: boolean;
   className?: string;
@@ -30,13 +31,15 @@ export default function AnimatedLogo({
   onDark?: boolean;
   /** fixed, small, self-contained size (used in the centred dashboard header) */
   compact?: boolean;
+  /** secondary-logo size: a small mark + wordmark (landing header, under the MoviyDaftar logo) */
+  small?: boolean;
 }) {
   const reduce = useReducedMotion();
   const animate = drawIn && !reduce;
 
   return (
-    <div className={`flex items-center ${compact ? 'gap-2 w-fit' : 'gap-3 sm:gap-4'} ${className}`}>
-      <svg viewBox="0 0 124 124" className={`${compact ? 'w-7 h-7' : 'w-[34%] max-w-[120px]'} shrink-0`} aria-hidden>
+    <div className={`flex items-center ${compact ? 'gap-2 w-fit' : small ? 'gap-1.5 w-fit' : 'gap-3 sm:gap-4'} ${className}`}>
+      <svg viewBox="0 0 124 124" className={`${compact ? 'w-7 h-7' : small ? 'h-5 w-5' : 'w-[34%] max-w-[120px]'} shrink-0`} aria-hidden>
         {ARCS.map(([a0, a1, color], i) => (
           <motion.path
             key={i}
@@ -81,9 +84,9 @@ export default function AnimatedLogo({
         className="leading-none"
       >
         <span
-          className={`block font-black tracking-tight ${compact ? 'text-2xl' : 'text-[clamp(26px,7vw,44px)]'} ${
-            onDark ? 'text-white' : 'text-ink'
-          }`}
+          className={`block font-black tracking-tight ${
+            compact ? 'text-2xl' : small ? 'text-[15px] sm:text-[17px]' : 'text-[clamp(26px,7vw,44px)]'
+          } ${onDark ? 'text-white' : 'text-ink'}`}
         >
           Quvnoq<span className="text-brand-orange">Test</span>
           <span className="text-brand-blue text-[0.45em] align-super">.uz</span>

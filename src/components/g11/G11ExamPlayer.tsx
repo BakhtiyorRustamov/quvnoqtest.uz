@@ -16,6 +16,8 @@ import ArrowBack from './ArrowBack';
 import QuestionSketchpad from './QuestionSketchpad';
 import ScratchNotebook from './ScratchNotebook';
 import { useTgScrollLock } from './useTgScrollLock';
+import { useQuota } from '@/components/billing/useQuota';
+import LimitReached from '@/components/billing/LimitReached';
 
 type Phase = 'quiz' | 'done';
 
@@ -80,6 +82,11 @@ export default function G11ExamPlayer({ slug }: { slug: string }) {
   const [answers, setAnswers] = useState<G11Answer[]>(() => Array(G11_DIAG_COUNT).fill(null));
   const [secondsLeft, setSecondsLeft] = useState(minutes * 60);
   const [attempt, setAttempt] = useState(0); // remounts the sketchpad (fresh drawings) on retry
+  // every attempt (first start + each retry) counts as one mock test (Free plan: 3 a day)
+  const { denied, take } = useQuota('test', `g11-${slug}`, 11);
+  useEffect(() => {
+    void take(attempt);
+  }, [attempt, take]);
   const pageRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const qs = buildG11Exam(slug);
@@ -217,6 +224,8 @@ export default function G11ExamPlayer({ slug }: { slug: string }) {
   }
 
   const subjectName = subject ? pick(subject.name, locale) : '';
+
+  if (denied) return <LimitReached kind="test" info={denied} backHref={backHref} />;
 
   /* --------------------------- QUIZ --------------------------- */
   if (phase === 'quiz') {

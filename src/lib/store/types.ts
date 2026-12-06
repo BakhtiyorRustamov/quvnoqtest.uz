@@ -1,3 +1,5 @@
+import type { PlanKey } from '@/lib/plans';
+
 export type UserRecord = {
   id: string;
   publicId: string;
@@ -6,9 +8,18 @@ export type UserRecord = {
   name: string | null;
   phone: string | null;
   email: string | null;
+  /** End of the current funded (or granted) block; access is active while this is in the future. */
   paidUntil: string | null; // ISO
   /** Set when an admin shuts the account down; blocks access regardless of paidUntil. */
   disabledAt?: string | null;
+  /** Chosen subscription plan (free until the user picks one). Absent in cookie-demo mode. */
+  plan?: PlanKey;
+  /** Wallet balance in UZS. */
+  balance?: number;
+  /** Renew the plan from the balance when a 24h block ends. */
+  autoRenew?: boolean;
+  /** Plan switch queued for the next renewal. */
+  nextPlan?: PlanKey | null;
   createdAt: string;
 };
 

@@ -33,6 +33,7 @@ export const BOARD_TEXT: Record<string, Record<string, string>> = {
     again: 'Qayta koʻrish',
     error: 'Doskani tayyorlab boʻlmadi. Qaytadan urinib koʻring.',
     limit: 'SI limiti tugadi. Keyinroq yana urinib koʻring.',
+    limitDetailed: 'Mufassal tushuntirish limiti tugadi. {time} da yana ochiladi — yoki Profil → Balans orqali Pro tarifni yoqing.',
     off: 'Doskada tushuntirish hozircha ulanmagan.'
   },
   ru: {
@@ -51,6 +52,7 @@ export const BOARD_TEXT: Record<string, Record<string, string>> = {
     again: 'Смотреть снова',
     error: 'Не получилось подготовить доску. Попробуйте ещё раз.',
     limit: 'Лимит AI исчерпан. Попробуйте позже.',
+    limitDetailed: 'Лимит подробных объяснений исчерпан. Снова откроется {time} — или включите тариф Pro в Профиль → Баланс.',
     off: 'Объяснение на доске пока не подключено.'
   },
   en: {
@@ -69,16 +71,43 @@ export const BOARD_TEXT: Record<string, Record<string, string>> = {
     again: 'Watch again',
     error: 'Could not prepare the board. Please try again.',
     limit: 'The AI limit is used up. Try again later.',
+    limitDetailed: 'Detailed-explanation limit reached. It opens up again at {time} — or switch on a Pro plan in Profile → Balance.',
     off: 'Board explanations are not connected yet.'
   }
 };
 
 /** Ask the server for a board explanation. */
 export async function requestBoard(question: string, context?: string, voice = false) {
-  return api<{ lesson?: AiBoardLesson; usage?: { messages: number; tokens: number }; error?: string }>('/api/ai/board', {
+  return api<{
+    lesson?: AiBoardLesson;
+    error?: string;
+    /** when a Mufassal limit (error 'limit_detailed') frees up again, ISO */
+    resetAt?: string | null;
+  }>('/api/ai/board', {
     method: 'POST',
     json: { question, context, voice }
   });
+}
+
+/** Message for a failed board request; Mufassal-limit errors say when it opens up again. */
+export function boardErrorText(
+  tb: Record<string, string>,
+  res: { status: number; data?: { error?: string; resetAt?: string | null } | null },
+  locale: string
+): string {
+  if (res.status === 429 && res.data?.error === 'limit_detailed') {
+    const d = res.data.resetAt ? new Date(res.data.resetAt) : null;
+    const time = d
+      ? d.toLocaleString(locale === 'uz' ? 'uz-UZ' : locale === 'ru' ? 'ru-RU' : 'en-GB', {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      : '—';
+    return tb.limitDetailed.replace('{time}', time);
+  }
+  return res.status === 429 ? tb.limit : res.status === 501 ? tb.off : tb.error;
 }
 
 /** What Whisper should expect to hear: what is on the screen right now. */

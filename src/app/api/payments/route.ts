@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getStore, isPaid, hasSupabase } from '@/lib/store';
+import { getStore, isActive, hasSupabase } from '@/lib/store';
+import { effectivePlan, isPlanKey } from '@/lib/plans';
 import { clientIp } from '@/lib/rateLimit';
 import { rateLimitStrict } from '@/lib/rateLimitDb';
 import { sbAdmin } from '@/lib/supabaseAdmin';
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   const ip = clientIp(req);
   // Uploads cost storage and CPU, so this is one of the endpoints that uses the
   // cross-instance limiter rather than the per-process one.
-  if (!(await rateLimitStrict(`pay:${ip}`, 10, 3600))) {
+  if (!(await rateLimitStrict(`pay:${ip}`, 60, 3600))) {
     return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
   }
 
@@ -48,6 +49,9 @@ export async function POST(req: NextRequest) {
   }
 
   const card = String(form.get('card') ?? '');
+  const amount = Number(form.get('amount'));
+  const planRaw = String(form.get('plan') ?? '');
+  const plan = isPlanKey(planRaw) ? planRaw : undefined;
   const promoCode = String(form.get('promo') ?? '').trim().toUpperCase();
   const file = form.get('receipt');
   if (!(file instanceof File)) {
@@ -69,7 +73,10 @@ export async function POST(req: NextRequest) {
     userId: user.id,
     disabledAt: row?.disabled_at ?? null,
     cardTarget: card,
+    amount,
+    plan,
     file: buf,
+    mime: file.type,
     promoCode: promoCode || undefined,
     ip,
     userAgent: req.headers.get('user-agent')
@@ -107,7 +114,9 @@ export async function POST(req: NextRequest) {
   const fresh = await getStore().getCurrent();
   return NextResponse.json({
     ok: true,
-    user: fresh ? { ...fresh, isPaid: isPaid(fresh) } : null,
-    paidUntil: result.paidUntil
+    user: fresh ? { ...fresh, isPaid: isActive(fresh), effectivePlan: effectivePlan(fresh) } : null,
+    paidUntil: result.paidUntil,
+    balance: result.balance,
+    plan: result.plan
   });
 }

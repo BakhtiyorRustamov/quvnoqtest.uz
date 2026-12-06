@@ -46,7 +46,7 @@ export const SUBJECTS: Record<string, SubjectDef> = {
   'rus-tili': S('rus-tili', 'Rus tili', 'Русский язык', 'Russian', 'rus', '#E14B4B'),
   'ozbekiston-tarixi': S('ozbekiston-tarixi', 'Oʻzbekiston tarixi', 'История Узбекистана', 'History of Uzbekistan', 'uzhist', '#8DC63F'),
   'jahon-tarixi': S('jahon-tarixi', 'Jahon tarixi', 'Всемирная история', 'World history', 'worldhist', '#F39A1F'),
-  tarix: S('tarix', 'Tarix (Oʻzbekiston va Jahon tarixi)', 'История (Узбекистан и мир)', 'History (Uzbekistan & world)', 'uzhist', '#8DC63F'),
+  tarix: S('tarix', 'Tarix', 'История', 'History', 'uzhist', '#8DC63F'),
   algebra: S('algebra', 'Algebra', 'Алгебра', 'Algebra', 'algebra', '#F39A1F'),
   geometriya: S('geometriya', 'Geometriya', 'Геометрия', 'Geometry', 'geometry', '#1FA7E0'),
   fizika: S('fizika', 'Fizika', 'Физика', 'Physics', 'physics', '#5A2D82'),

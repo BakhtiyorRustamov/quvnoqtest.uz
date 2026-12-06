@@ -38,7 +38,7 @@ export default function SubjectView() {
     api<{ progress: ProgressRow[] }>('/api/progress').then(({ data }) => setProgress(data?.progress ?? []));
   }, []);
 
-  const isPaid = user?.isPaid ?? false;
+  const isPaid = true; // every lesson, game and test is open — Free is limited per day (useQuota), not locked
   const completedKeys = new Set(progress.filter((p) => p.status === 'completed').map((p) => p.topicKey));
   const scoreOf = (key: string) => progress.find((p) => p.topicKey === key)?.score;
   // Real question count of a completed lesson (from stored answers) — short

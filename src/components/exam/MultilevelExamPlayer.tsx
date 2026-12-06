@@ -8,6 +8,8 @@ import BackBar from '@/components/ui/BackBar';
 import { G1_INGLIZ_LESSONS } from '@/content';
 import { pick } from '@/lib/i18n-config';
 import { api } from '@/lib/client';
+import { useQuota } from '@/components/billing/useQuota';
+import LimitReached from '@/components/billing/LimitReached';
 import {
   buildInglizMultilevelExam,
   normalizeWritten,
@@ -191,6 +193,8 @@ export default function MultilevelExamPlayer() {
   const [revealed, setRevealed] = useState<boolean[]>(() => Array(total).fill(false)); // listening transcript / speaking sample
   const [secondsLeft, setSecondsLeft] = useState(INGLIZ_MULTILEVEL_MINUTES * 60);
   const saved = useRef(false);
+  const { denied, take } = useQuota('test', 'g1-ingliz-multilevel');
+  const tries = useRef(0);
   const { play, stop, playing } = useEnglishAudio();
 
   const topicByN = useMemo(() => new Map(G1_INGLIZ_LESSONS.map((l) => [l.n, l])), []);
@@ -259,17 +263,26 @@ export default function MultilevelExamPlayer() {
   }
 
   function retry() {
-    stop();
-    saved.current = false;
-    const s = buildInglizMultilevelExam();
-    setSections(s);
-    const n = s.reduce((acc, x) => acc + x.questions.length, 0);
-    setAnswers(Array(n).fill(null));
-    setRevealed(Array(n).fill(false));
-    setIdx(0);
-    setSecondsLeft(INGLIZ_MULTILEVEL_MINUTES * 60);
-    setPhase('section');
+    void begin(() => {
+      stop();
+      saved.current = false;
+      const s = buildInglizMultilevelExam();
+      setSections(s);
+      const n = s.reduce((acc, x) => acc + x.questions.length, 0);
+      setAnswers(Array(n).fill(null));
+      setRevealed(Array(n).fill(false));
+      setIdx(0);
+      setSecondsLeft(INGLIZ_MULTILEVEL_MINUTES * 60);
+      setPhase('section');
+    });
   }
+
+  /** Counts one mock test (Free plan: 3 a day) before an attempt starts; denied → <LimitReached/>. */
+  async function begin(go: () => void) {
+    if (await take(tries.current++)) go();
+  }
+
+  if (denied) return <LimitReached kind="test" info={denied} backHref={backHref} />;
 
   /* --------------------------- INTRO --------------------------- */
   if (phase === 'intro') {
@@ -309,7 +322,7 @@ export default function MultilevelExamPlayer() {
             </div>
           </div>
           <div className="mt-7 text-center">
-            <button onClick={() => setPhase('section')} className="btn-primary text-2xl px-12 py-5 inline-flex">
+            <button onClick={() => void begin(() => setPhase('section'))} className="btn-primary text-2xl px-12 py-5 inline-flex">
               ⏱️ {t.start}
             </button>
           </div>

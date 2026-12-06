@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/client';
+import type { PlanKey } from '@/lib/plans';
 
 export type ClientUser = {
   id: string;
@@ -15,6 +16,14 @@ export type ClientUser = {
   /** Effective access: a paid subscription on an account that is not disabled. */
   isPaid: boolean;
   isDisabled?: boolean;
+  /** Chosen plan (free until the user picks one). */
+  plan?: PlanKey;
+  /** Plan whose limits apply right now (chosen plan while a funded block runs, else free). */
+  effectivePlan?: PlanKey;
+  /** Wallet balance, UZS. */
+  balance?: number;
+  autoRenew?: boolean;
+  nextPlan?: PlanKey | null;
   createdAt: string;
 };
 
@@ -33,8 +42,8 @@ type Ctx = {
   /** Silent registration — creates the record if missing (SRS §6.6.1). */
   ensureUser: (grade?: number, locale?: string) => Promise<ClientUser | null>;
   update: (patch: Partial<Pick<ClientUser, 'grade' | 'locale' | 'name' | 'phone' | 'email'>>) => Promise<ClientUser | null>;
-  /** Uploads a payment receipt; an applied promo may extend the paid period by 60 days instead of 30. */
-  submitReceipt: (file: File, card: string, promoCode?: string) => Promise<SubmitReceiptResult>;
+  /** Uploads a top-up receipt: the declared amount is credited to the wallet (and the chosen plan started). */
+  submitReceipt: (file: File, card: string, opts: { amount: number; plan?: PlanKey; promo?: string }) => Promise<SubmitReceiptResult>;
   /** Validates an admin-issued promo code without granting access early. */
   redeemPromo: (code: string) => Promise<{ ok: boolean; error?: string; days?: number; message?: string }>;
   /** Admin messages for this user (e.g. a rejected receipt). */
@@ -115,11 +124,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
    * Uploads the receipt as multipart/form-data — not JSON — so the image is
    * streamed rather than base64-inflated by a third.
    */
-  const submitReceipt = useCallback(async (file: File, card: string, promoCode?: string): Promise<SubmitReceiptResult> => {
+  const submitReceipt = useCallback(async (file: File, card: string, opts: { amount: number; plan?: PlanKey; promo?: string }): Promise<SubmitReceiptResult> => {
     const body = new FormData();
     body.append('receipt', file);
     body.append('card', card);
-    if (promoCode) body.append('promo', promoCode);
+    body.append('amount', String(opts.amount));
+    if (opts.plan) body.append('plan', opts.plan);
+    if (opts.promo) body.append('promo', opts.promo);
 
     const res = await fetch('/api/payments', { method: 'POST', body, cache: 'no-store' });
     let data: { user?: ClientUser; error?: string; score?: number } = {};

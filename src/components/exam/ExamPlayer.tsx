@@ -8,6 +8,8 @@ import BackBar from '@/components/ui/BackBar';
 import { G1_MATH_TOPICS, G1_ONA_TOPICS, G1_TABIIY_TOPICS } from '@/content';
 import { pick, type L10n } from '@/lib/i18n-config';
 import { api } from '@/lib/client';
+import { useQuota } from '@/components/billing/useQuota';
+import LimitReached from '@/components/billing/LimitReached';
 import { PRESIDENT_EXAM_CONFIG, type ExamQuestion } from '@/content/g1-math/exam';
 import { DTM_EXAM_CONFIG } from '@/content/g1-math/dtm-exam';
 import { ONA_DTM_EXAM_CONFIG } from '@/content/g1-ona/dtm-exam';
@@ -166,6 +168,8 @@ export default function ExamPlayer({ variant = 'president' }: { variant?: ExamVa
   const [answers, setAnswers] = useState<(number | null)[]>(() => Array(count).fill(null));
   const [secondsLeft, setSecondsLeft] = useState(minutes * 60);
   const saved = useRef(false);
+  const { denied, take } = useQuota('test', topicKey);
+  const tries = useRef(0);
 
   const topicByN = useMemo(() => new Map(reviewTopicsList.map((tp) => [tp.n, tp])), [reviewTopicsList]);
 
@@ -196,7 +200,12 @@ export default function ExamPlayer({ variant = 'president' }: { variant?: ExamVa
   }, [phase, secondsLeft, answers, finish]);
 
   function startExam() {
-    setPhase('quiz');
+    void begin(() => setPhase('quiz'));
+  }
+
+  /** Counts one mock test (Free plan: 3 a day) before an attempt starts; denied → <LimitReached/>. */
+  async function begin(go: () => void) {
+    if (await take(tries.current++)) go();
   }
 
   function choose(ci: number) {
@@ -206,13 +215,17 @@ export default function ExamPlayer({ variant = 'president' }: { variant?: ExamVa
   }
 
   function retry() {
-    saved.current = false;
-    setQuestions(build());
-    setAnswers(Array(count).fill(null));
-    setIdx(0);
-    setSecondsLeft(minutes * 60);
-    setPhase('quiz');
+    void begin(() => {
+      saved.current = false;
+      setQuestions(build());
+      setAnswers(Array(count).fill(null));
+      setIdx(0);
+      setSecondsLeft(minutes * 60);
+      setPhase('quiz');
+    });
   }
+
+  if (denied) return <LimitReached kind="test" info={denied} backHref={backHref} />;
 
   /* --------------------------- INTRO --------------------------- */
   if (phase === 'intro') {

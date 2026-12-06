@@ -1,7 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getTopic, isBuiltTopic } from '@/content';
-import { getStore, isPaid } from '@/lib/store';
 import { pick } from '@/lib/i18n-config';
 import BackBar from '@/components/ui/BackBar';
 import Mascot from '@/components/ui/Mascot';
@@ -10,16 +9,12 @@ export const dynamic = 'force-dynamic';
 
 /**
  * The 40 dummy topic pages (FR-PDSH-3): real topic title + "Coming soon" body.
- * Paid-only — free users are sent to Upgrade (server-side gate).
  */
 export default async function DummyTopicPage({ params }: { params: Promise<{ topicKey: string }> }) {
   const { topicKey } = await params;
   const topic = getTopic(topicKey);
   if (!topic) notFound();
   if (isBuiltTopic(topicKey)) redirect(`/lesson/${topicKey}`);
-
-  const user = await getStore().getCurrent();
-  if (!isPaid(user)) redirect('/upgrade');
 
   const t = await getTranslations('common');
   const locale = await getLocale();

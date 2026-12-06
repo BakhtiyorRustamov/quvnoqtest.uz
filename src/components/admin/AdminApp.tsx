@@ -252,7 +252,7 @@ function ReceiptsTab() {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'a' || e.key === 'A') act('approve');
-      else if (e.key === 'r' || e.key === 'R') act('reject');
+      else if (e.key === 'r' || e.key === 'R') act('reject', { clawback: true });
       else if (e.key === 'ArrowRight') setIndex((i) => Math.min((rows?.length ?? 1) - 1, i + 1));
       else if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1));
     }
@@ -340,24 +340,31 @@ function ReceiptsTab() {
                 Approve
               </button>
               <button
-                onClick={() => act('reject')}
+                onClick={() => act('reject', { clawback: true })}
                 disabled={busy}
                 className="rounded-xl bg-red-600 text-white font-semibold py-2.5 disabled:opacity-40"
               >
-                Reject
+                Reject + claw back
               </button>
             </div>
             <button
-              onClick={() => act('reject', { revoke: true })}
+              onClick={() => act('reject', { clawback: true, revoke: true })}
               disabled={busy}
               className="w-full rounded-xl border border-red-300 text-red-700 font-semibold py-2 text-sm disabled:opacity-40"
             >
-              Reject + revoke access
+              Reject + claw back + cut access now
+            </button>
+            <button
+              onClick={() => act('reject')}
+              disabled={busy}
+              className="w-full text-center text-xs font-semibold text-slate-400 hover:text-slate-700 disabled:opacity-40"
+            >
+              Reject only (keep their balance)
             </button>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Plain reject notifies the user and leaves their current access alone. The second button also rolls
-              their subscription back to what it was before this payment. Strikes are only set manually, from the
-              Users tab.
+              Claw back removes the amount this receipt added to the wallet. If they already spent it the balance goes
+              negative and their running plan ends immediately. “Cut access now” also rolls the access end date back to
+              what it was before this payment. Strikes are only set manually, from the Users tab.
             </p>
           </div>
         </div>
@@ -414,6 +421,8 @@ function UsersTab() {
                 <Th>Email</Th>
                 <Th right>Gr.</Th>
                 <Th>Paid until</Th>
+                <Th>Plan</Th>
+                <Th right>Balance</Th>
                 <Th right>Payments</Th>
                 <Th right>Paid</Th>
                 <Th />
@@ -439,6 +448,14 @@ function UsersTab() {
                         {date(u.paidUntil)}
                       </span>
                     </Td>
+                    <Td className="text-xs">
+                      <span className={u.isPaid && u.plan !== 'free' ? 'font-semibold text-slate-900' : 'text-slate-400'}>
+                        {u.plan === 'pro_plus' ? 'Pro Plus' : u.plan === 'pro' ? 'Pro' : 'Free'}
+                      </span>
+                    </Td>
+                    <Td right>
+                      <span className={u.balance < 0 ? 'text-red-600 font-semibold' : ''}>{fmt(u.balance)}</span>
+                    </Td>
                     <Td right>{u.paymentCount}</Td>
                     <Td right>{fmt(u.paidSum)}</Td>
                     <Td right>
@@ -452,7 +469,7 @@ function UsersTab() {
                   </tr>
                   {openId === u.id && (
                     <tr className="bg-slate-50 border-b border-slate-100">
-                      <td colSpan={9} className="px-3 py-3">
+                      <td colSpan={11} className="px-3 py-3">
                         <UserTools user={u} run={run} />
                       </td>
                     </tr>
@@ -477,9 +494,62 @@ function UserTools({
   const [days, setDays] = useState(30);
   const [until, setUntil] = useState('');
   const [reason, setReason] = useState('');
+  const [credit, setCredit] = useState('');
+  const [creditNote, setCreditNote] = useState('');
 
   return (
     <div className="flex flex-wrap items-end gap-4 text-sm">
+      <div>
+        <label className="block text-xs text-slate-500 mb-1">
+          Wallet balance: <b className={user.balance < 0 ? 'text-red-600' : 'text-slate-900'}>{fmt(user.balance)}</b> UZS (+ add / − remove)
+        </label>
+        <div className="flex gap-1.5">
+          <input
+            type="number"
+            value={credit}
+            onChange={(e) => setCredit(e.target.value)}
+            placeholder="e.g. 5000 or -2000"
+            className="w-32 rounded-lg border border-slate-300 px-2 py-1.5"
+          />
+          <input
+            value={creditNote}
+            onChange={(e) => setCreditNote(e.target.value)}
+            placeholder="Note"
+            className="w-28 rounded-lg border border-slate-300 px-2 py-1.5"
+          />
+          <button
+            onClick={() => {
+              const amount = Number(credit);
+              if (!amount) return;
+              void run('user.credit', { userId: user.id, amount, note: creditNote }).then(() => {
+                setCredit('');
+                setCreditNote('');
+              });
+            }}
+            className="rounded-lg bg-slate-900 text-white px-3 py-1.5 font-semibold"
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs text-slate-500 mb-1">Plan (no charge)</label>
+        <div className="flex gap-1.5">
+          {(['free', 'pro', 'pro_plus'] as const).map((p) => (
+            <button
+              key={p}
+              onClick={() => run('user.setPlan', { userId: user.id, plan: p })}
+              className={`rounded-lg border px-3 py-1.5 font-semibold ${
+                user.plan === p ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 text-slate-600'
+              }`}
+            >
+              {p === 'pro_plus' ? 'Pro Plus' : p === 'pro' ? 'Pro' : 'Free'}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div>
         <label className="block text-xs text-slate-500 mb-1">Add days</label>
         <div className="flex gap-1.5">

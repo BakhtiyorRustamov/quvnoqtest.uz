@@ -1,33 +1,44 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import BackBar from '@/components/ui/BackBar';
 import { useUser } from '@/components/providers/UserProvider';
 import { useSound } from '@/components/providers/SoundProvider';
 import { bigCelebration } from '@/lib/confetti';
 import { CARDS, CARD_HOLDER, MAX_UPLOAD_BYTES } from '@/lib/pricing';
+import { MAX_TOPUP, MIN_TOPUP, PLANS, TOPUP_PRESETS, daysCovered, isPlanKey, type PlanKey } from '@/lib/plans';
+import { BILLING, billingLang, fill, fmtDateTime, fmtUzs } from '@/lib/billingText';
 import ContactButton from '@/components/ui/ContactButton';
 
 /**
- * Checkout: manual card transfer + receipt upload (there is no payment gateway).
+ * Checkout: top up the balance by manual card transfer + receipt upload (there
+ * is no payment gateway).
  *
- * The user transfers 15 000 so'm to one of the cards, uploads the screenshot
- * their banking app produced, and access opens immediately once the automated
- * plausibility check passes. Receipts are reconciled against the card balances
- * later, in the admin panel.
+ * The user picks a plan and an amount (2 000 / 5 000 / 10 000 / 50 000 or any
+ * amount), transfers it to one of the cards and uploads the screenshot their
+ * banking app produced. The balance is credited immediately once the automated
+ * plausibility check passes and the plan is charged from it every 24 hours.
+ * Receipts are spot-checked later in the admin panel, where a bad payment can be
+ * clawed back.
  */
 
 type Step = 'form' | 'sending' | 'done';
+type PlanChoice = PlanKey; // 'free' here means "balance only, no plan"
 
 export default function CheckoutPage() {
   const t = useTranslations('checkout');
+  const lang = billingLang(useLocale());
+  const bt = BILLING[lang];
   const router = useRouter();
-  const { submitReceipt, redeemPromo } = useUser();
+  const { user, submitReceipt, redeemPromo } = useUser();
   const { play } = useSound();
 
+  const [plan, setPlan] = useState<PlanChoice>('pro');
+  const [amount, setAmount] = useState<number>(PLANS.pro.price);
+  const [custom, setCustom] = useState('');
   const [card, setCard] = useState<string>('humo');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -44,6 +55,36 @@ export default function CheckoutPage() {
 
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // start from the plan in the link (?plan=pro_plus) or the plan the user already has
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('plan');
+    const initial: PlanChoice | null = isPlanKey(fromUrl) ? fromUrl : user?.plan && user.plan !== 'free' ? user.plan : null;
+    if (initial) {
+      setPlan(initial);
+      setAmount((a) => Math.max(a, PLANS[initial].price));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.plan]);
+
+  const amountOk = amount >= MIN_TOPUP && amount <= MAX_TOPUP && Number.isInteger(amount);
+
+  function choosePlan(p: PlanChoice) {
+    setPlan(p);
+    // never leave a preset that cannot even pay for one day of the chosen plan
+    if (!custom) setAmount((a) => Math.max(a, PLANS[p].price));
+  }
+
+  function choosePreset(n: number) {
+    setCustom('');
+    setAmount(n);
+  }
+
+  function onCustom(v: string) {
+    const digits = v.replace(/\D/g, '').slice(0, 7);
+    setCustom(digits);
+    setAmount(digits ? Number(digits) : 0);
+  }
+
   async function copy(text: string, key: string) {
     try {
       await navigator.clipboard.writeText(text.replace(/\s/g, ''));
@@ -57,26 +98,30 @@ export default function CheckoutPage() {
   function pick(f: File | null) {
     setError(null);
     if (!f) return;
-    if (!f.type.startsWith('image/')) return setError(t('errNotImage'));
     if (f.size > MAX_UPLOAD_BYTES) return setError(t('errTooLarge'));
     setFile(f);
     if (preview) URL.revokeObjectURL(preview);
-    setPreview(URL.createObjectURL(f));
+    setPreview(f.type.startsWith('image/') ? URL.createObjectURL(f) : null);
   }
 
   function celebrate() {
     play('win');
     bigCelebration();
     setStep('done');
-    setTimeout(() => router.push('/dashboard'), 2600);
+    setTimeout(() => router.push('/profile'), 3600);
   }
 
   async function send() {
     if (!file || step === 'sending') return;
+    if (!amountOk) return setError(fill(bt.errAmount, { min: fmtUzs(MIN_TOPUP), max: fmtUzs(MAX_TOPUP) }));
     setStep('sending');
     setError(null);
 
-    const res = await submitReceipt(file, card, promoCode || undefined);
+    const res = await submitReceipt(file, card, {
+      amount,
+      plan: plan === 'free' ? undefined : plan,
+      promo: promoCode || undefined
+    });
     if (res.ok) return celebrate();
 
     setStep('form');
@@ -88,6 +133,7 @@ export default function CheckoutPage() {
       no_file: t('errNoFile'),
       account_disabled: t('errDisabled'),
       no_user: t('errNoUser'),
+      bad_amount: fill(bt.errAmount, { min: fmtUzs(MIN_TOPUP), max: fmtUzs(MAX_TOPUP) }),
       not_configured: t('errServer'),
       server_error: t('errServer')
     };
@@ -113,6 +159,8 @@ export default function CheckoutPage() {
 
   /* ----------------------------- success screen ---------------------------- */
   if (step === 'done') {
+    const active = user?.isPaid && user.paidUntil;
+    const shown = user?.effectivePlan ?? 'free';
     return (
       <main className="min-h-screen flex flex-col">
         <BackBar backHref="/dashboard" />
@@ -125,8 +173,13 @@ export default function CheckoutPage() {
             <div className="text-6xl" aria-hidden>
               🎉
             </div>
-            <h1 className="font-black text-ink text-3xl mt-3">{t('successTitle')}</h1>
-            <p className="font-bold text-ink/60 mt-2">{t('successBody')}</p>
+            <h1 className="font-black text-ink text-3xl mt-3">{bt.successTitle}</h1>
+            <p className="font-bold text-ink/70 mt-2">{fill(bt.successBalance, { balance: fmtUzs(user?.balance ?? amount) })}</p>
+            <p className="font-bold text-ink/60 mt-1">
+              {active
+                ? fill(bt.successActive, { plan: bt.plan[shown], until: fmtDateTime(user!.paidUntil, lang) })
+                : bt.successNoPlan}
+            </p>
             <div className="mt-5 rounded-2xl bg-brand-green/10 border border-brand-green/25 px-4 py-3 text-sm font-bold text-ink/70">
               🔎 {t('reviewNote')}
             </div>
@@ -140,6 +193,8 @@ export default function CheckoutPage() {
   }
 
   /* -------------------------------- main form ------------------------------ */
+  const showPlan = plan === 'free' ? PLANS.pro : PLANS[plan];
+  const cover = plan === 'free' ? 0 : daysCovered(amount, plan);
   return (
     <main className="min-h-screen flex flex-col">
       <BackBar backHref="/upgrade" />
@@ -149,24 +204,79 @@ export default function CheckoutPage() {
           animate={{ opacity: 1, y: 0 }}
           className="card max-w-md w-full p-6 sm:p-7"
         >
-          <h1 className="font-black text-ink text-3xl text-center">💳 {t('title')}</h1>
+          <h1 className="font-black text-ink text-3xl text-center">💳 {bt.checkoutTitle}</h1>
+          {user && (
+            <p className="mt-2 text-center text-sm font-extrabold text-ink/60">
+              {bt.balance}: <span className="text-brand-purple">{fmtUzs(user.balance ?? 0)} {bt.sum}</span>
+            </p>
+          )}
 
-          {/* price */}
-          <div className="mt-5 rounded-2xl border-2 border-ink/10 overflow-hidden">
-            <div className="px-4 py-3 font-extrabold text-ink bg-ink/[0.03]">{t('product')}</div>
-            <div className="flex items-baseline justify-between px-4 py-3.5">
-              <span className="font-bold text-ink/55 text-sm">{t('perMonth')}</span>
-              <span className="font-black text-3xl text-brand-purple">15 000 {t('sum')}</span>
-            </div>
-            <ul className="px-4 pb-4 space-y-1.5 text-[13px] font-bold text-ink/60">
-              <li>✓ {t('inc1')}</li>
-              <li>✓ {t('inc2')}</li>
-              <li>✓ {t('inc3')}</li>
-            </ul>
+          {/* step 1 — plan */}
+          <StepLabel n={1} text={bt.stepPlan} />
+          <div className="grid grid-cols-3 gap-2">
+            {(['pro', 'pro_plus', 'free'] as PlanChoice[]).map((p) => {
+              const active = plan === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => choosePlan(p)}
+                  className={`rounded-2xl border-2 px-2 py-2.5 text-center transition ${
+                    active ? 'border-brand-purple bg-brand-purple/[0.06]' : 'border-ink/10 hover:border-ink/25'
+                  }`}
+                >
+                  <div className="text-[15px] font-black text-ink">{p === 'free' ? bt.planOnlyBalance : bt.plan[p]}</div>
+                  {p !== 'free' && (
+                    <div className="text-[11px] font-bold text-ink/55">
+                      {fmtUzs(PLANS[p].price)} {bt.sum} / {bt.perDay}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {/* step 1 — transfer */}
-          <StepLabel n={1} text={t('step1')} />
+          {/* step 2 — amount */}
+          <StepLabel n={2} text={bt.stepAmount} />
+          <div className="grid grid-cols-2 gap-2">
+            {TOPUP_PRESETS.map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => choosePreset(n)}
+                className={`rounded-2xl border-2 px-3 py-3 text-center font-black transition ${
+                  !custom && amount === n ? 'border-brand-purple bg-brand-purple/[0.06] text-brand-purple' : 'border-ink/10 text-ink hover:border-ink/25'
+                }`}
+              >
+                {fmtUzs(n)} <span className="text-[12px] font-bold text-ink/50">{bt.sum}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <input
+              value={custom ? fmtUzs(Number(custom)) : ''}
+              onChange={(e) => onCustom(e.target.value)}
+              inputMode="numeric"
+              placeholder={bt.customAmount}
+              aria-label={bt.customAmount}
+              className={`min-w-0 flex-1 rounded-2xl border-2 bg-white px-4 py-3 font-black text-ink outline-none focus:border-brand-purple ${
+                custom ? 'border-brand-purple' : 'border-ink/10'
+              }`}
+            />
+            <span className="shrink-0 font-bold text-ink/50">{bt.sum}</span>
+          </div>
+          {custom && !amountOk && (
+            <p className="mt-1.5 text-[12.5px] font-bold text-red-600">{fill(bt.errAmount, { min: fmtUzs(MIN_TOPUP), max: fmtUzs(MAX_TOPUP) })}</p>
+          )}
+          {plan !== 'free' && amountOk && cover > 0 && (
+            <p className="mt-2 text-[13px] font-extrabold text-brand-green">{fill(bt.coversDays, { n: cover, plan: bt.plan[plan] })}</p>
+          )}
+          <p className="mt-1 text-[12px] font-bold text-ink/45">
+            {showPlan && plan !== 'free' ? fill(bt.autoRenew, {}) : ''}
+          </p>
+
+          {/* step 3 — transfer */}
+          <StepLabel n={3} text={fill(bt.stepTransfer, { amount: amountOk ? fmtUzs(amount) : '…' })} />
 
           <div className="space-y-2.5">
             {CARDS.map((c) => {
@@ -213,8 +323,8 @@ export default function CheckoutPage() {
             </p>
           </div>
 
-          {/* step 2 — receipt */}
-          <StepLabel n={2} text={t('step2')} />
+          {/* step 4 — receipt */}
+          <StepLabel n={4} text={bt.stepReceipt} />
 
           {promoMessage && (
             <div className="mb-4 rounded-2xl border border-brand-purple/30 bg-brand-purple/10 px-4 py-3 text-[13px] font-black text-brand-purple">
@@ -225,7 +335,6 @@ export default function CheckoutPage() {
           <input
             ref={inputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
             className="hidden"
             onChange={(e) => pick(e.target.files?.[0] ?? null)}
           />
@@ -291,17 +400,15 @@ export default function CheckoutPage() {
 
           <motion.button
             onClick={send}
-            disabled={!file || step === 'sending'}
-            whileHover={file ? { scale: 1.02 } : undefined}
-            whileTap={file ? { scale: 0.98 } : undefined}
+            disabled={!file || !amountOk || step === 'sending'}
+            whileHover={file && amountOk ? { scale: 1.02 } : undefined}
+            whileTap={file && amountOk ? { scale: 0.98 } : undefined}
             className="btn-primary w-full text-xl py-4 mt-5 disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {step === 'sending' ? `${t('checking')}…` : t('submit')}
           </motion.button>
 
-          <p className="text-center text-[12.5px] font-bold text-ink/45 mt-3 leading-relaxed">
-            {t('afterNote')}
-          </p>
+          <p className="text-center text-[12.5px] font-bold text-ink/45 mt-3 leading-relaxed">{bt.afterNote}</p>
 
           {/* if a transfer or receipt goes wrong, reaching a human must be one tap away */}
           <div className="mt-5">

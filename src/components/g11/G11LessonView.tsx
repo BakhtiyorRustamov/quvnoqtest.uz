@@ -16,6 +16,8 @@ import { getBoardLesson, getG11Lesson, g11LessonLabel, type G11LessonQuiz } from
 import G11BoardPlayer from './G11BoardPlayer';
 import G11Practice from './G11Practice';
 import { lessonUi } from '@/content/g11/lessonUi';
+import { useQuota } from '@/components/billing/useQuota';
+import LimitReached from '@/components/billing/LimitReached';
 
 const S: Record<string, Record<string, string>> = {
   uz: { lesson: '-dars', geo: 'Geometriya', practice: 'Masalalar', revisionNote: 'Bu dars — mavzular boʻyicha aralash mashqlar. Bilganlaringizni sinab koʻring!', back: 'Mavzularga qaytish', quiz: 'Oʻzingizni tekshiring', check: 'Tekshirish', right: 'Toʻgʻri!', wrong: 'Notoʻgʻri', correct: 'Toʻgʻri javob', retry: 'Qayta urinish', score: 'Natija' },
@@ -42,8 +44,14 @@ export default function G11LessonView({ slug, n, grade = 11 }: { slug: string; n
   useEffect(() => {
     clearFlag(slug, n);
   }, [slug, n]);
+  // Free plan: 10 lessons a day (a lesson already opened today does not count again)
+  const { denied, take } = useQuota('lesson', `g${grade}-${slug}-${n}`, grade);
+  useEffect(() => {
+    void take();
+  }, [take]);
   if (!s || !lesson) return null;
   const backHref = grade === 10 && slug === 'informatika' ? g10InformatikaHref : g11SubjectHref(slug);
+  if (denied) return <LimitReached kind="lesson" info={denied} backHref={backHref} />;
 
   if (board) {
     const lui = board.lang && board.lang !== 'uz' ? lessonUi(board.lang) : null;

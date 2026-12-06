@@ -17,6 +17,8 @@ import Completion from './Completion';
 import DrawOverlay from './DrawOverlay';
 import { useUser } from '@/components/providers/UserProvider';
 import { api } from '@/lib/client';
+import { useQuota } from '@/components/billing/useQuota';
+import LimitReached from '@/components/billing/LimitReached';
 
 /** Reading-passage widget types (Oʻqish savodxonligi). */
 const READING_TYPES = new Set(['poem_reading', 'story_reading', 'karaoke_reading']);
@@ -85,6 +87,13 @@ export default function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const isItem = step >= 1 && step <= total;
   // Telegram full screen: Telegram's own Back (top-left) replaces ours
   const tgFs = useTgNativeBack(onBack);
+
+  // Free plan: 10 lessons a day (a lesson already opened today does not count again)
+  const { denied, take } = useQuota('lesson', lesson.topicId);
+  useEffect(() => {
+    void take();
+  }, [take]);
+  if (denied) return <LimitReached kind="lesson" info={denied} />;
 
   return (
     <main className="min-h-screen flex flex-col pb-8">

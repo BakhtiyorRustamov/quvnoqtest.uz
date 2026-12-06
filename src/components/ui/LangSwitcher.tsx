@@ -8,7 +8,8 @@ import { setLocaleCookie, api } from '@/lib/client';
 import { useUser } from '@/components/providers/UserProvider';
 
 /** Toggle-style language graphics (flag + switch sign) cropped from the source
- *  artwork — public/flags. No text labels on the button. */
+ *  artwork — public/flags (transparent PNGs, so they sit directly on whatever
+ *  background the page has). No text labels on the button. */
 const FLAG: Record<Locale, string> = {
   uz: '/flags/uz.png',
   ru: '/flags/ru.png',
@@ -23,10 +24,13 @@ const FLAG: Record<Locale, string> = {
 export default function LangSwitcher({
   className = '',
   align = 'right',
+  openUp = false,
   imgClassName = 'h-9'
 }: {
   className?: string;
   align?: 'left' | 'right';
+  /** open the popover above the button instead of below (for controls near the bottom of the screen) */
+  openUp?: boolean;
   /** size of the current-language graphic (default h-9) */
   imgClassName?: string;
 }) {
@@ -69,14 +73,18 @@ export default function LangSwitcher({
           alt=""
           height={36}
           style={{ aspectRatio: '207 / 88' }}
-          className={`${imgClassName} w-auto max-w-none object-contain rounded-lg shadow-card select-none transition duration-150 opacity-50 saturate-[0.25] hover:opacity-100 hover:saturate-100 active:opacity-100 active:saturate-100`}
+          className={`${imgClassName} w-auto max-w-none select-none object-contain transition duration-150 hover:brightness-110`}
           draggable={false}
         />
       </button>
 
-      {/* popover with all three language graphics — roomy, not squished */}
+      {/* popover with all three language graphics — roomy, not squished.
+          Dark glass (matches the sidebar / landing), never a white card. */}
       {open && (
-        <ul role="listbox" className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} z-50 mt-2 flex w-max flex-col gap-2 rounded-2xl border border-ink/10 bg-white p-2.5 shadow-2xl`}>
+        <ul
+          role="listbox"
+          className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} z-50 ${openUp ? 'bottom-full mb-2' : 'mt-2'} flex w-max flex-col gap-2 rounded-2xl border border-[#2BC4D6]/40 bg-[#141a2e] p-2.5 shadow-2xl`}
+        >
           {LOCALES.map((l) => (
             <li key={l}>
               <button
@@ -86,11 +94,11 @@ export default function LangSwitcher({
                 aria-label={LOCALE_LABELS[l]}
                 onClick={() => choose(l)}
                 className={`block rounded-xl border-2 p-1.5 transition-colors ${
-                  l === locale ? 'border-brand-blue bg-brand-blue/5' : 'border-transparent hover:bg-ink/[0.05]'
+                  l === locale ? 'border-[#38D6E6] bg-white/10' : 'border-transparent hover:bg-white/10'
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={FLAG[l]} alt="" height={44} style={{ aspectRatio: '207 / 88' }} className="block h-11 w-auto max-w-none object-contain rounded-lg" draggable={false} />
+                <img src={FLAG[l]} alt="" height={44} style={{ aspectRatio: '207 / 88' }} className="block h-11 w-auto max-w-none object-contain" draggable={false} />
               </button>
             </li>
           ))}

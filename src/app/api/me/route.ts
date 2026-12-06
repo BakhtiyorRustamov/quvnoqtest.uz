@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStore, isPaid, isActive, isDisabled, hasSupabase, type UserRecord } from '@/lib/store';
 import { getOpenNotices } from '@/lib/userNotify';
+import { effectivePlan } from '@/lib/plans';
 
 export async function GET() {
   const store = getStore();
@@ -13,7 +14,13 @@ export async function GET() {
   // `isPaid` here reports *effective* access, so a disabled account loses its
   // paid UI immediately rather than showing unlocked content it cannot open.
   return NextResponse.json({
-    user: { ...user, isPaid: isActive(user), subscriptionPaid: isPaid(user), isDisabled: isDisabled(user) },
+    user: {
+      ...user,
+      isPaid: isActive(user),
+      subscriptionPaid: isPaid(user),
+      isDisabled: isDisabled(user),
+      effectivePlan: effectivePlan(user)
+    },
     notices
   });
 }

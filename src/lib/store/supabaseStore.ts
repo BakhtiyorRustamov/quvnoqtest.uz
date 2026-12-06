@@ -9,6 +9,7 @@ import {
   makePublicId,
   namesMatch
 } from './types';
+import { PLANS, isPlanKey, type PlanKey } from '@/lib/plans';
 
 const DEVICE_COOKIE = 'qt_device';
 const MAX_AGE = 60 * 60 * 24 * 365;
@@ -36,6 +37,10 @@ function rowToUser(r: any): UserRecord {
     email: r.email,
     paidUntil: r.paid_until,
     disabledAt: r.disabled_at ?? null,
+    plan: isPlanKey(r.plan) ? r.plan : 'free',
+    balance: Number(r.balance ?? 0),
+    autoRenew: r.auto_renew ?? true,
+    nextPlan: isPlanKey(r.next_plan) && r.next_plan !== 'free' ? (r.next_plan as PlanKey) : null,
     createdAt: r.created_at
   };
 }
@@ -54,11 +59,31 @@ async function setDeviceToken(token: string): Promise<void> {
   });
 }
 
+/**
+ * Starts the next 24h block when the previous one ended and the wallet covers it.
+ * Only called when that can actually happen, so ordinary requests cost no extra
+ * round-trip.
+ */
+async function settleIfDue(row: any): Promise<any> {
+  const plan: PlanKey = isPlanKey(row.next_plan) ? row.next_plan : isPlanKey(row.plan) ? row.plan : 'free';
+  const expired = !row.paid_until || new Date(row.paid_until).getTime() <= Date.now();
+  if (plan === 'free' || !row.auto_renew || row.disabled_at || !expired) return row;
+  if (Number(row.balance ?? 0) < PLANS[plan].price) return row;
+  const { error } = await sb().rpc('wallet_settle', {
+    p_user: row.id,
+    p_price_pro: PLANS.pro.price,
+    p_price_plus: PLANS.pro_plus.price
+  });
+  if (error) return row;
+  const { data } = await sb().from('users').select('*').eq('id', row.id).maybeSingle();
+  return data ?? row;
+}
+
 async function currentUser(): Promise<UserRecord | null> {
   const token = await deviceToken();
   if (!token) return null;
   const { data } = await sb().from('users').select('*').eq('device_token', token).maybeSingle();
-  return data ? rowToUser(data) : null;
+  return data ? rowToUser(await settleIfDue(data)) : null;
 }
 
 export function supabaseStore(): QTStore {

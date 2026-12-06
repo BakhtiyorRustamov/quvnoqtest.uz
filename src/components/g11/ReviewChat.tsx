@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { api } from '@/lib/client';
 import { useUser } from '@/components/providers/UserProvider';
-import { BOARD_TEXT, BoardMessage, chatTurns, requestBoard, voiceHint, type ChatMsg } from '@/components/ai/BoardExplainer';
+import { BOARD_TEXT, BoardMessage, boardErrorText, chatTurns, requestBoard, voiceHint, type ChatMsg } from '@/components/ai/BoardExplainer';
 import MicButton from '@/components/ai/MicButton';
 
 const S: Record<string, Record<string, string>> = {
@@ -107,7 +107,7 @@ export default function ReviewChat({ context, locale }: { context: string; local
         x.role === 'board' && x.id === id
           ? res.ok && res.data?.lesson
             ? { ...x, state: 'ready', lesson: res.data.lesson }
-            : { ...x, state: 'error', error: res.status === 429 ? tb.limit : res.status === 501 ? tb.off : tb.error }
+            : { ...x, state: 'error', error: boardErrorText(tb, res, locale) }
           : x
       )
     );

@@ -5,6 +5,8 @@ import { useLocale } from 'next-intl';
 import BackBar from '@/components/ui/BackBar';
 import { pickVoiceFor, voicesReady, type SpeechItem } from '@/lib/browserVoice';
 import type { AnySection, Block, Chart, EQ, ExamKind, MapSpec, ObjectiveSection, Seg, SectionKind, SpeakingSection, WritingSection } from '@/content/g11/english/types';
+import { useQuota } from '@/components/billing/useQuota';
+import LimitReached from '@/components/billing/LimitReached';
 import { multilevelListening, multilevelReading, multilevelSpeaking, multilevelWriting, mlLevel, mlScaled } from '@/content/g11/english/multilevel';
 import { chartAsText, ieltsBand, ieltsListening, ieltsOverall, ieltsReading, ieltsSpeaking, ieltsWriting } from '@/content/g11/english/ielts';
 
@@ -271,6 +273,8 @@ export default function EnglishExam() {
   const [results, setResults] = useState<SecResult[]>([]);
   const [run, setRun] = useState(0);
   const [loading, setLoading] = useState<{ done: number; total: number } | null>(null);
+  const { denied, take } = useQuota('test', 'g11-ingliz-tili', 11);
+  const tries = useRef(0);
   const runRef = useRef(0);
   const visited = useRef<Set<number>>(new Set([0]));
 
@@ -304,8 +308,10 @@ export default function EnglishExam() {
       });
     }
   };
-  const begin = (ex: ExamKind, q: SectionKind[]) => {
-    unlockSpeech();
+  const begin = async (ex: ExamKind, q: SectionKind[]) => {
+    unlockSpeech(); // must run inside the tap, before any await
+    // one mock test per exam started (Free plan: 3 a day)
+    if (!(await take(tries.current++))) return;
     setExam(ex);
     setQueue(q);
     setIdx(0);
@@ -328,6 +334,8 @@ export default function EnglishExam() {
   };
   const finishedThis = results.length > idx;
   const allDone = queue.length > 0 && results.length === queue.length;
+
+  if (denied) return <LimitReached kind="test" info={denied} backHref="/dashboard/g11-ingliz-tili" />;
 
   return (
     <main className="min-h-screen pb-24">

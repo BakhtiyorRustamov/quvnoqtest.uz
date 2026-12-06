@@ -3,24 +3,21 @@
 import * as React from 'react';
 import { GRADE_ICONS } from './Science';
 
-/* A single 3D glass grade card (Task 2). Cursor-following tilt is driven by CSS
-   custom properties; glow, spring-back, icon hover behaviour and the entrance
-   stagger all live in globals.css. Clicking calls `onOpen` — the existing
-   grade → subjects flow is preserved by the parent. */
+/* A big 3D glass track card on the landing page (Boshlangʻich sinf / Yuqori sinf).
+   Cursor-following tilt is driven by CSS custom properties; glow, spring-back,
+   icon hover behaviour and the entrance stagger all live in globals.css. Clicking
+   calls `onOpen` — the existing grade → subjects flow is preserved by the parent.
+   The card shows the track name only (no grade number). */
 export default function GlassCard({
   grade,
   label,
   accent,
-  locked,
-  comingSoon,
   index,
   onOpen
 }: {
   grade: number;
   label: string;
   accent: string;
-  locked: boolean;
-  comingSoon: string;
   index: number;
   onOpen: (grade: number) => void;
 }) {
@@ -46,45 +43,30 @@ export default function GlassCard({
         onPointerMove={onMove}
         onPointerLeave={reset}
         aria-label={label}
-        className={`grade-card glass relative block w-full aspect-[5/4] rounded-3xl overflow-hidden text-white transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 ${
-          // grades that aren't ready yet are dimmed right down so grade 1 stands out
-          locked ? 'opacity-25 saturate-50 hover:opacity-40' : ''
-        }`}
+        className="grade-card glass relative block aspect-[4/5] w-full overflow-hidden rounded-3xl text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 sm:aspect-[5/4]"
         style={{ '--card-accent': accent } as React.CSSProperties}
       >
         {/* accent wash + glow blob */}
         <span
           aria-hidden
           className="absolute inset-0"
-          style={{ background: `radial-gradient(120% 120% at 50% 0%, ${accent}55, transparent 62%)` }}
+          style={{ background: `radial-gradient(120% 120% at 50% 0%, ${accent}66, transparent 62%)` }}
         />
         <span
           aria-hidden
-          className="absolute -right-7 -top-9 h-24 w-24 rounded-full blur-2xl"
+          className="absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl"
           style={{ background: accent, opacity: 0.5 }}
         />
 
-        {/* per-grade science illustration — pinned to the right edge so it never
-           overlaps the big grade number on small (mobile) cards */}
-        <span className="gc-icon absolute right-2 top-1/2 h-8 w-8 -translate-y-1/2 text-white/90 sm:h-9 sm:w-9" data-anim={anim} aria-hidden>
-          <Comp className="h-full w-full" />
-        </span>
-
-        {/* big grade number + label pill */}
-        <span className="absolute inset-0 flex flex-col items-center justify-end pb-5">
-          <span className="font-black leading-none text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.25)] text-[clamp(32px,8.5vw,60px)]">
-            {grade}
+        {/* science illustration above the big track name */}
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-3 sm:gap-5">
+          <span className="gc-icon h-14 w-14 text-white/90 sm:h-20 sm:w-20" data-anim={anim} aria-hidden>
+            <Comp className="h-full w-full" />
           </span>
-          <span className="mt-2 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-extrabold backdrop-blur-sm sm:text-xs">
+          <span className="break-words text-center font-black leading-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.25)] text-[clamp(19px,5vw,38px)]">
             {label}
           </span>
         </span>
-
-        {locked && (
-          <span className="gc-ribbon" aria-hidden>
-            {comingSoon}
-          </span>
-        )}
       </button>
     </div>
   );

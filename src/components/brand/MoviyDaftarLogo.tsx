@@ -29,14 +29,16 @@ export default function MoviyDaftarLogo({
   className = '',
   stacked = false
 }: {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   onDark?: boolean;
   className?: string;
   /** mark above the wordmark (big hero use) */
   stacked?: boolean;
 }) {
-  const mark = size === 'sm' ? 'h-6 w-auto' : size === 'lg' ? 'h-16 w-auto' : 'h-9 w-auto';
-  const text = size === 'sm' ? 'text-[15px]' : size === 'lg' ? 'text-[34px]' : 'text-[20px]';
+  const mark =
+    size === 'sm' ? 'h-6 w-auto' : size === 'lg' ? 'h-16 w-auto' : size === 'xl' ? 'h-8 w-auto sm:h-11' : 'h-9 w-auto';
+  const text =
+    size === 'sm' ? 'text-[15px]' : size === 'lg' ? 'text-[34px]' : size === 'xl' ? 'text-[22px] sm:text-[28px]' : 'text-[20px]';
   return (
     <span className={`inline-flex ${stacked ? 'flex-col' : ''} items-center gap-1.5 ${className}`} aria-label="MoviyDaftar.uz">
       <MdMark className={mark} onDark={onDark} />
