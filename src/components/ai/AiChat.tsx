@@ -252,7 +252,7 @@ export default function AiChat() {
             <button
               onClick={explain}
               disabled={busy || boardBusy || limitHit || !configured || !input.trim()}
-              className="w-full rounded-full border-2 border-brand-orange/50 bg-white px-4 py-2.5 font-black text-brand-orange shadow-[0_3px_0_rgba(0,0,0,.08)] active:translate-y-px disabled:opacity-40"
+              className="w-full rounded-full border-2 border-[#c2410c] bg-[#c2410c] px-4 py-2.5 font-black text-white shadow-[0_3px_0_rgba(0,0,0,.15)] hover:bg-[#9a3412] active:translate-y-px disabled:opacity-40"
             >
               {tb.detailed}
             </button>

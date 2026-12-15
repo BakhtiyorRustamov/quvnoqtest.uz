@@ -26,14 +26,7 @@ const ORANGE = '#f59e0b';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function Logo({ big = false }: { big?: boolean }) {
-  if (!big) return <MoviyDaftarLogo size="sm" />;
-  return (
-    <div className="flex w-full flex-col items-center gap-5">
-      <MoviyDaftarLogo size="lg" stacked />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.svg" alt="QuvnoqTest.uz" className="w-[52%] opacity-90" draggable={false} />
-    </div>
-  );
+  return <MoviyDaftarLogo size={big ? 'lg' : 'sm'} stacked={big} />;
 }
 
 function Cursor({ x, y, down }: { x: number; y: number; down: boolean }) {
@@ -163,7 +156,7 @@ export default function RecordPlayer() {
                   <span className="ml-0.5 inline-block h-8 w-[3px] translate-y-1 animate-pulse bg-ink" />
                 </div>
                 <div className="mt-4 flex justify-end gap-3">
-                  <button ref={btn} className="rounded-full border-[3px] border-amber-400 bg-white px-6 py-3 text-[22px] font-black text-amber-500">
+                  <button ref={btn} className="rounded-full border-[3px] border-[#c2410c] bg-[#c2410c] px-6 py-3 text-[22px] font-black text-white">
                     Mufassal
                   </button>
                   <span className="rounded-full bg-[#2563eb] px-6 py-3 text-[22px] font-black text-white">Muxtasar</span>

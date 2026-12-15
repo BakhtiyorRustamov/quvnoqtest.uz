@@ -9,7 +9,7 @@
  *   npm run video -- --skip 12              never record this item
  *   npm run video -- "Fotosintez nima?"     make a fresh answer for your own question and record it
  *
- * Needs the dev server running (npm run dev) or --base https://quvnoqtest.uz.
+ * Needs the dev server running (npm run dev) or --base https://moviydaftar.uz.
  * Output: videos/<date>-<slug>/video.mp4 + caption.txt + meta.json. Check it, then: npm run video:publish -- videos/<folder>
  */
 import fs from 'node:fs';
@@ -65,9 +65,9 @@ function caption(item) {
     'Oʻz savolingizni bering — SI ustoz doskada tushuntiradi: https://moviydaftar.uz/ai',
     'Barcha fanlardan namunaviy milliy sertifikat testlari, tushunarli darslar va interaktiv mashqlar: https://moviydaftar.uz',
     '',
-    '#moviydaftar #quvnoqtest #milliysertifikat #dtm #11sinf #onlayndars #shorts'
+    '#moviydaftar #milliysertifikat #dtm #11sinf #onlayndars #shorts'
   ].join('\n');
-  return { title, description: body, tags: ['MoviyDaftar', 'QuvnoqTest', 'SI ustoz', 'Milliy sertifikat', 'DTM', '11-sinf', 'onlayn dars', l.title].slice(0, 15) };
+  return { title, description: body, tags: ['MoviyDaftar', 'SI ustoz', 'Milliy sertifikat', 'DTM', '11-sinf', 'onlayn dars', l.title].slice(0, 15) };
 }
 
 async function record(item) {
