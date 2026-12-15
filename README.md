@@ -109,6 +109,25 @@ gracefully when unset.
 | `npm run gen:sfx` | Re-synthesizes the CC0 sound effects (see `public/audio/LICENSES.md`) |
 | `npm run seed:tts` | One-time TTS cache seed (recall block only, 3 clips) |
 
+### Recording videos locally
+
+Set `VIDEO_SECRET` and `GOOGLE_AI_API_KEY` in the server's environment, and
+`NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for the queue. The
+video script and server must use the same `VIDEO_SECRET`; never share it.
+Install the recording browser once with `npx playwright install chromium`.
+
+Start `npm run dev`, then in another terminal run `npm run video -- --list`
+and `npm run video -- --id 2` (replace 2 with the desired queue ID). The
+finished MP4 is saved under `videos\<date>-<id>-<question>\video.mp4`. The
+script prints the exact path. For a server other than `localhost:3000`, add
+`--base <server-url>`; that server must have the same video secret and Google
+key configured.
+
+A voice HTTP 401 is a video-secret/server authentication error, not a Google
+billing error. Verify the server URL and matching secrets, then restart the
+server after changing its environment. A voice HTTP 502 means the server
+reached the voice provider but the request failed; check the server logs.
+
 ## Structure
 
 ```

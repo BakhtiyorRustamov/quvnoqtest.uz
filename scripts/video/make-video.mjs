@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import ffmpegPath from 'ffmpeg-static';
@@ -32,7 +33,7 @@ async function freshAnswer(question) {
 }
 
 /** Gemini voice for one part → { file, seconds } */
-async function voice(text, lang, file) {
+export async function voice(text, lang, file) {
   for (let i = 0; i < 3; i++) {
     const r = await fetch(`${BASE}/api/ai/board/voice`, { method: 'POST', headers: H, body: JSON.stringify({ text, lang }) });
     if (r.ok) {
@@ -42,10 +43,15 @@ async function voice(text, lang, file) {
       const bytes = buf.readUInt32LE(40);
       return bytes / (rate * 2);
     }
+    if (r.status === 401) {
+      throw new Error('voice authorization failed (401): VIDEO_SECRET must match on the video script and server. Restart the server after changing .env; check --base or VIDEO_BASE_URL points to the intended server.');
+    }
+    if (![429, 502, 503, 504].includes(r.status) || i === 2) {
+      throw new Error(`voice failed (HTTP ${r.status}). Check the server logs for details${r.status === 502 ? ' about the Google voice request' : ''}.`);
+    }
     console.log(`  voice retry (${r.status})…`);
     await new Promise((res) => setTimeout(res, 4000));
   }
-  throw new Error('voice failed');
 }
 
 function caption(item) {
@@ -161,16 +167,22 @@ async function main() {
     items = [await freshAnswer(q)];
   }
   if (!items.length) return console.log('Nothing to record.');
+  let recorded = 0;
   for (const it of items) {
     try {
       await record(it);
+      recorded++;
     } catch (e) {
       console.error(`  ✗ ${it.question}: ${e.message}`);
+      if (e.cause) console.error('    cause:', e.cause.code || e.cause.message || e.cause);
+      process.exitCode = 1;
     }
   }
-  console.log('\nWatch the video(s), then publish: npm run video:publish -- videos/<folder> [--youtube] [--instagram]');
+  if (recorded) console.log('\nWatch the video(s), then publish: npm run video:publish -- videos/<folder> [--youtube] [--instagram]');
 }
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
