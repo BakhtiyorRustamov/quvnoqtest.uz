@@ -12,6 +12,7 @@ jobs:
   videos:
     if: github.ref == 'refs/heads/main' && vars.SOCIAL_WORKER == 'on'
     runs-on: ubuntu-latest
+    environment: social-publishing
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
