@@ -1,3 +1,4 @@
+import { queueVoicedLesson } from '@/lib/socialVideo';
 import { Mp3Encoder } from '@breezystack/lamejs';
 import { speakUz } from '@/lib/lab/speakUz';
 import { DEFAULT_STYLE, geminiSpeak, readWav, wav } from '@/lib/lab/geminiTts';
@@ -163,6 +164,8 @@ export async function voiceLessonTrack(
     .from(BUCKET)
     .upload(`${prefix}/manifest.json`, Buffer.from(JSON.stringify(manifest, null, 2)), { contentType: 'application/json', upsert: true, cacheControl: '30' });
   if (mErr) return { ok: false, error: `manifest: ${mErr.message}`, status: 500 };
+
+  if (track === 'main') await queueVoicedLesson(prefix, lesson, key, files);
 
   // remove clips (and recordings) of older versions of this track
   const { data: listed } = await sb.storage.from(BUCKET).list(prefix, { limit: 200 });

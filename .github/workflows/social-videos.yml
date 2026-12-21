@@ -1,0 +1,60 @@
+name: MoviyDaftar videos
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: moviydaftar-videos
+  cancel-in-progress: false
+jobs:
+  videos:
+    if: github.ref == 'refs/heads/main' && vars.SOCIAL_WORKER == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/video
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test scripts/video/platforms.test.mjs
+      - name: Check for jobs
+        id: queue
+        env:
+          DB: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const { DB, KEY } = process.env;
+          const res = await fetch(DB + '/rest/v1/social_videos?state=in.(queued,working)&available_at=lte.' + new Date().toISOString() + '&select=id&limit=1',
+            { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY } });
+          if (!res.ok) throw new Error('Check queue migration and secrets: ' + res.status);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'ready=' + !!(await res.json()).length + '\n');
+          JS
+      - name: Install video tools
+        if: steps.queue.outputs.ready == 'true'
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Record and publish up to three jobs
+        if: steps.queue.outputs.ready == 'true'
+        env:
+          VIDEO_BASE_URL: https://www.moviydaftar.uz
+          VIDEO_SECRET: ${{ secrets.VIDEO_SECRET }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+          YT_KIDS: ${{ vars.YT_KIDS }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_PUBLISH: ${{ vars.IG_PUBLISH }}
+        run: node scripts/video/worker.mjs

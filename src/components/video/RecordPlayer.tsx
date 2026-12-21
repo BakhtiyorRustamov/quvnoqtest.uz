@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Board from '@/components/board/Board';
-import type { AiBoardLesson } from '@/lib/aiBoard';
+import type { BoardLesson, LessonStep } from '@/content/g11/board/types';
+import DialogueScene from '@/components/g11/DialogueScene';
+import CsAnimView, { animMs } from '@/components/g11/cs/CsAnim';
 import MoviyDaftarLogo from '@/components/brand/MoviyDaftarLogo';
 
 /**
@@ -12,7 +14,8 @@ import MoviyDaftarLogo from '@/components/brand/MoviyDaftarLogo';
  * cursor clicks the reply button → logo outro. Timestamps of every part go to
  * window.__marks so the script can lay the Gemini voice under the video.
  */
-type Rec = { question: string; lesson: AiBoardLesson; durations: number[] };
+type VideoStep = Pick<LessonStep, 'say' | 'next' | 'draw' | 'clear' | 'anim' | 'animTitle' | 'scene'>;
+type Rec = { question: string; lesson: Pick<BoardLesson, 'title' | 'cast'> & { steps: VideoStep[] }; durations: number[]; prepared?: boolean };
 declare global {
   interface Window {
     __REC?: Rec;
@@ -84,17 +87,19 @@ export default function RecordPlayer() {
       const mark = (s: number) => window.__marks!.push({ step: s, t: Math.round(performance.now() - t0) });
       setPhase('intro');
       await sleep(2600);
-      setPhase('ask');
-      await sleep(500);
-      const q = rec.question;
-      const per = Math.max(18, Math.min(55, 3200 / q.length));
-      for (let i = 1; i <= q.length && live; i++) {
-        setTyped(q.slice(0, i));
-        await sleep(per);
+      if (!rec.prepared) {
+        setPhase('ask');
+        await sleep(500);
+        const q = rec.question;
+        const per = Math.max(18, Math.min(55, 3200 / q.length));
+        for (let i = 1; i <= q.length && live; i++) {
+          setTyped(q.slice(0, i));
+          await sleep(per);
+        }
+        await sleep(400);
+        await clickOn(btn.current);
+        await sleep(350);
       }
-      await sleep(400);
-      await clickOn(btn.current);
-      await sleep(350);
       for (let i = 0; i < rec.lesson.steps.length && live; i++) {
         drawnRef.current = false;
         setDrawn(false);
@@ -103,7 +108,9 @@ export default function RecordPlayer() {
         setPhase('board');
         mark(i);
         const started = performance.now();
-        const need = (rec.durations[i] ?? 4) * 1000 + 700;
+        const part = rec.lesson.steps[i];
+        const need = Math.max((rec.durations[i] ?? 4) * 1000 + 700, part.anim ? animMs(part.anim) : 0);
+        if (part.anim || part.scene) drawnRef.current = true;
         // wait for both the voice and the drawing
         while (live && (performance.now() - started < need || !drawnRef.current)) await sleep(80);
         if (i < rec.lesson.steps.length - 1) {
@@ -168,19 +175,26 @@ export default function RecordPlayer() {
           </div>
           {phase === 'board' && lesson && s && (
             <div className="flex flex-1 flex-col justify-center px-3 pb-16">
-              <Board
-                plan={lesson}
-                grid
-                step={step}
-                fromStep={step - 1}
-                runId={runId}
-                onDrawn={() => {
-                  drawnRef.current = true;
-                  setDrawn(true);
-                }}
-                action={step < lesson.steps.length - 1 ? { label: s.next, color: ORANGE, show: drawn, onClick: () => {} } : undefined}
-              />
-              <div className="mt-4 rounded-3xl bg-white px-5 py-4 text-[24px] font-bold leading-snug text-ink shadow">{s.say}</div>
+              {s.scene ? (
+                <DialogueScene scene={s.scene} cast={lesson.cast ?? {}} shown={s.scene.lines.length} active={-1} showUz={false} />
+              ) : s.anim ? (
+                <CsAnimView anim={s.anim} title={s.animTitle} runId={runId} />
+              ) : (
+                <Board
+                  plan={lesson}
+                  grid
+                  step={step}
+                  fromStep={step - 1}
+                  runId={runId}
+                  onDrawn={() => {
+                    drawnRef.current = true;
+                    setDrawn(true);
+                  }}
+                  action={step < lesson.steps.length - 1 ? { label: s.next, color: ORANGE, show: drawn, onClick: () => {} } : undefined}
+                />
+              )}
+              {s.say && <div className="mt-4 rounded-3xl bg-white px-5 py-4 font-bold leading-snug text-ink shadow"
+                style={{ fontSize: s.say.length > 350 ? 17 : s.say.length > 190 ? 20 : 24 }}>{s.say}</div>}
             </div>
           )}
           <footer className="absolute inset-x-0 bottom-5 text-center text-[20px] font-black text-ink/45">moviydaftar.uz</footer>

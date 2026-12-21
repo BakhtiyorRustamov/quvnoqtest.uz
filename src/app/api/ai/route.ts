@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { queueSchoolQuestion } from '@/lib/socialVideo';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { getStore, isActive, isDisabled } from '@/lib/store';
 import { tashkentToday } from '@/lib/tashkent';
 import { clientIp } from '@/lib/rateLimit';
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
       JSON.stringify({ evt: 'ai_usage', user: user.publicId, date, in: inputTokens, out: outputTokens })
     );
     const newUsage = { messages: usage.messages + 1, tokens: usage.tokens + used };
+    after(() => queueSchoolQuestion(message, user.locale || 'uz'));
     return NextResponse.json({ reply, usage: newUsage, limits: AI_LIMITS });
   } catch (e) {
     console.error('[ai] call failed', e);

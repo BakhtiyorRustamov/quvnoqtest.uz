@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { queueSchoolQuestion } from '@/lib/socialVideo';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { getStore, isDisabled, hasSupabase } from '@/lib/store';
 import { clientIp } from '@/lib/rateLimit';
 import { rateLimitStrict } from '@/lib/rateLimitDb';
@@ -11,7 +12,7 @@ const isVideoKey = (req: NextRequest) => !!process.env.VIDEO_SECRET && req.heade
 /** Keep every Mufassal answer as a video candidate (reviewed before anything is posted). */
 function queueVideo(question: string, lesson: unknown, lang: string, model: string) {
   if (!supabaseConfigured()) return;
-  void sbAdmin().from('board_videos').insert({ question, lesson, lang, model }).then(({ error }) => error && console.error('[board-video-queue]', error.message));
+  return sbAdmin().from('board_videos').insert({ question, lesson, lang, model }).then(({ error }) => error && console.error('[board-video-queue]', error.message));
 }
 
 export const dynamic = 'force-dynamic';
@@ -69,7 +70,9 @@ export async function POST(req: NextRequest) {
   const lang = ['uz', 'ru', 'en'].includes(user.locale) ? user.locale : 'uz';
   try {
     const { lesson, model, tokens, errors } = await makeAiBoard({ question, context, lang, grade: user.grade || 11, voice: body.voice === true });
-    queueVideo(question, lesson, lang, model);
+    after(async () => {
+      await Promise.all([queueVideo(question, lesson, lang, model), queueSchoolQuestion(question, lang)]);
+    });
     console.log(JSON.stringify({ evt: 'ai_board', user: user.publicId, plan: slot?.plan, model, tokens, failed: errors }));
     return NextResponse.json({
       lesson,
