@@ -11,6 +11,15 @@ import { NextResponse, type NextRequest } from 'next/server';
  */
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Migrate page visits without redirecting POSTs, payment callbacks or API traffic.
+  const host = req.headers.get('host')?.toLowerCase().split(':')[0];
+  if ((host === 'quvnoqtest.uz' || host === 'www.quvnoqtest.uz') &&
+      ['GET', 'HEAD'].includes(req.method) && !/^\/(api|auth|_next)(\/|$)/.test(pathname)) {
+    const to = new URL('https://www.moviydaftar.uz');
+    to.pathname = pathname;
+    to.search = req.nextUrl.search;
+    return NextResponse.redirect(to, 308);
+  }
   const res = NextResponse.next();
 
   if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
@@ -49,5 +58,9 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/:path*']
+  matcher: [
+    '/admin/:path*',
+    '/api/:path*',
+    { source: '/:path*', has: [{ type: 'host', value: '(www\\.)?quvnoqtest\\.uz' }] }
+  ]
 };

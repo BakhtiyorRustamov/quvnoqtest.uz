@@ -3,6 +3,11 @@ import { getStore } from '@/lib/store';
 import Landing from '@/components/landing/Landing';
 import { siteJsonLd, ldJson } from '@/lib/seo';
 
+export const metadata = {
+  alternates: { canonical: '/' },
+  openGraph: { type: 'website', siteName: 'MoviyDaftar.uz', locale: 'uz_UZ', url: '/' }
+};
+
 const Ld = () => <script type="application/ld+json" dangerouslySetInnerHTML={ldJson(siteJsonLd())} />;
 
 export const dynamic = 'force-dynamic';

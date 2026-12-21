@@ -9,8 +9,8 @@ import { g11LessonsFor, getBoardLesson, hasG11Content, g11LessonLabel, type G11L
  */
 export const SITE_NAME = 'MoviyDaftar.uz';
 export function siteUrl(): string {
-  const env = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || '';
-  return env && !/localhost|127\.0\.0\.1/.test(env) ? env.replace(/\/$/, '') : 'https://moviydaftar.uz';
+  // Match the final production host even when an old app URL is still configured.
+  return 'https://www.moviydaftar.uz';
 }
 export const abs = (path: string) => `${siteUrl()}${path.startsWith('/') ? path : `/${path}`}`;
 
@@ -58,9 +58,6 @@ const BASE_KEYWORDS = [
   'MoviyDaftar',
   'moviy daftar',
   'moviydaftar.uz',
-  'QuvnoqTest',
-  'quvnoq test',
-  'kvnoqtest',
   'onlayn darslar',
   'maktab darslari',
   'yuqori sinf',
@@ -68,7 +65,7 @@ const BASE_KEYWORDS = [
   'boshlangʻich sinf',
   '1-sinf',
   'milliy sertifikat testlari',
-  'DTM testlari 2026',
+  'DTM testlari',
   'abituriyentlar uchun testlar',
   'SI ustoz',
   'sunʼiy intellekt ustoz',
@@ -88,8 +85,7 @@ export function rootMetadata(): Metadata {
       'Oʻzbekiston maktab oʻquvchilari uchun bepul onlayn darslar: 1-sinf va 11-sinf fanlari, doskada tushuntirish, Milliy sertifikat (DTM) formatidagi testlar, IELTS va Multilevel mashqlari, SI ustoz.',
     keywords: BASE_KEYWORDS,
     applicationName: SITE_NAME,
-    alternates: { canonical: '/' },
-    openGraph: { type: 'website', siteName: SITE_NAME, locale: 'uz_UZ', alternateLocale: ['ru_RU', 'en_US'], url: '/' },
+    openGraph: { type: 'website', siteName: SITE_NAME, locale: 'uz_UZ', alternateLocale: ['ru_RU', 'en_US'] },
     twitter: { card: 'summary_large_image' },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
     formatDetection: { telephone: false }
@@ -142,7 +138,7 @@ export function examMetadata(slug: string): Metadata {
 const ORG = { '@type': 'Organization', name: SITE_NAME, url: siteUrl() };
 export function siteJsonLd() {
   return [
-    { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: ['Moviy Daftar', 'MoviyDaftar', 'QuvnoqTest.uz', 'Quvnoq Test'], url: siteUrl(), inLanguage: ['uz', 'ru', 'en'] },
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: ['Moviy Daftar', 'MoviyDaftar'], url: siteUrl(), inLanguage: ['uz', 'ru', 'en'] },
     { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: SITE_NAME, url: siteUrl(), areaServed: 'UZ', description: 'Oʻzbekiston maktab oʻquvchilari uchun onlayn darslar va testlar.' }
   ];
 }
