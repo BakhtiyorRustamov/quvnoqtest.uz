@@ -1,11 +1,12 @@
+import { activeAccounts } from '@/lib/socialAccounts';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { sbAdmin, supabaseConfigured } from '@/lib/supabaseAdmin';
 import { googleKey } from '@/lib/lab/server';
 import type { BoardLesson } from '@/content/g11/board/types';
 
-const enabled = () => process.env.SOCIAL_VIDEO_QUEUE === 'on' && supabaseConfigured() &&
-  (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production');
+const enabled = async () => process.env.VERCEL_ENV === 'production' && supabaseConfigured() &&
+  process.env.SOCIAL_VIDEO_QUEUE !== 'off' && (await activeAccounts().catch(() => [])).length > 0;
 
 async function enqueue(dedupe: string, payload: object) {
   const { error } = await sbAdmin().from('social_videos').upsert({ dedupe, payload }, { onConflict: 'dedupe', ignoreDuplicates: true });
@@ -13,7 +14,7 @@ async function enqueue(dedupe: string, payload: object) {
 }
 
 export async function queueVoicedLesson(prefix: string, lesson: BoardLesson, key: string, files: string[]) {
-  if (!enabled()) return;
+  if (!(await enabled())) return;
   try {
     const { title, steps, cast, lang } = lesson;
     await enqueue('lesson:' + prefix + ':' + key, {
@@ -27,7 +28,7 @@ export async function queueVoicedLesson(prefix: string, lesson: BoardLesson, key
 
 // Never send chat history, profiles, original recordings or the private board to the worker.
 export async function queueSchoolQuestion(question: string, lang: string) {
-  if (!enabled() || !googleKey()) return;
+  if (!(await enabled()) || !googleKey()) return;
   if (/@|https?:|www\.|(?:\d[\s().+-]*){7}/i.test(question)) return;
   try {
     const model = process.env.AI_BOARD_GEMINI || 'gemini-flash-latest';

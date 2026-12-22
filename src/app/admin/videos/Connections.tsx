@@ -1,0 +1,111 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+
+type Props = {
+  signedIn: boolean;
+  accounts: { platform: string; label: string }[];
+  jobs?: { state: string; created_at: string; youtube_id: string | null; instagram_id: string | null; last_error: string | null }[];
+};
+const project = '?project=gen-lang-client-0677504679';
+const address = 'https://www.moviydaftar.uz/admin/videos';
+const button = 'rounded-xl bg-blue-800 px-4 py-3 text-white font-bold disabled:opacity-50';
+const link = 'font-bold text-blue-800 underline';
+const card = 'my-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4';
+
+export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const once = useRef(false);
+  async function send(body: object) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const r = await fetch('/api/admin/videos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (r.status === 403) { location.href = '/admin/login'; return; }
+      const result = await r.json();
+      if (!r.ok) throw Error(result.error || 'Try again.');
+      location.replace(result.url || address);
+    } catch (e) {
+      setBusy(false);
+      setMessage((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    if (once.current) return;
+    once.current = true;
+    const params = new URLSearchParams(location.search);
+    if (params.has('code') || params.has('error')) {
+      history.replaceState(null, '', location.pathname);
+      if (params.has('code')) void send({ action: 'callback', code: params.get('code'), state: params.get('state') });
+      else setMessage('Google sign-in cancelled. Try again when ready.');
+    }
+  }, []);
+  function connected(platform: string) {
+    const account = accounts.find(a => a.platform === platform);
+    return account && <div className="flex flex-wrap items-center justify-between gap-3">
+      <strong className="text-green-800">Connected · {account.label}</strong>
+      <button className={link} disabled={busy} onClick={() => send({ action: 'disconnect', platform })}>Disconnect</button>
+    </div>;
+  }
+  return <main className="mx-auto max-w-2xl px-4 py-10 text-slate-800">
+    <a href="/admin" className={link}>← Admin</a>
+    <h1 className="mt-5 text-3xl font-black">MoviyDaftar videos</h1>
+    <p role="status" className="mt-3 font-bold text-orange-800">{busy ? 'Connecting…' : message}</p>
+    {!signedIn ? !busy && <a className={link} href="/admin/login">Sign in to admin, then choose Videos</a> : <>
+      <p>Connecting starts automatic public posting for new eligible lessons and rewritten school questions. Disconnect to stop future uploads. A job already in progress may finish.</p>
+      <section className={card}><h2 className="text-xl font-bold">YouTube · @moviydaftaruz</h2>
+      {connected('youtube') || <>
+        <ol className="list-decimal space-y-3 pl-5">
+          <li>Enable <a className={link} target="_blank" rel="noreferrer" href={'https://console.cloud.google.com/apis/library/youtube.googleapis.com'+project}>YouTube Data API v3</a>.</li>
+          <li>In <a className={link} target="_blank" rel="noreferrer" href={'https://console.cloud.google.com/auth/audience'+project}>Audience</a>, add the Google account managing this channel as a test user if the app is in Testing.</li>
+          <li>Open <a className={link} target="_blank" rel="noreferrer" href={'https://console.cloud.google.com/auth/clients'+project}>Clients</a> → Create client → Web application. Name it MoviyDaftar. Under Authorized redirect URIs add this exact address.</li>
+        </ol>
+        <button className="w-full break-all rounded-xl bg-blue-50 p-3 text-left text-blue-900" onClick={async e => {
+          const el = e.currentTarget;
+          await navigator.clipboard.writeText(address);
+          el.innerText = address + ' ✓ Copied';
+        }}>{address}</button>
+        <p>Click Create, download the JSON file and select it here. Allow both permissions when signing in.</p>
+        <form className="space-y-4" onSubmit={async e => {
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          try {
+            const file = form.get('json') as File;
+            const { web } = JSON.parse(await file.text());
+            await send({ action: 'google', web, kids: form.get('kids') === 'yes' });
+          } catch { setMessage('Select the original JSON file downloaded from Google.'); }
+        }}>
+          <input type="file" className="block w-full" name="json" accept=".json" required />
+          <label className="block">Are these videos made for kids?
+            <select className="mt-1 block w-full rounded-lg border p-2" name="kids" required defaultValue="">
+              <option value="" disabled>Choose the audience for all uploads</option><option value="yes">Yes</option><option value="no">No</option>
+            </select>
+          </label>
+          <button disabled={busy} className={button}>Connect YouTube</button>
+        </form>
+      </>}
+      </section>
+      <section className={card}><h2 className="text-xl font-bold">Instagram · @moviydaftar</h2>
+      {connected('instagram') || <>
+        <p>Instagram → Edit profile → Facebook → Connect. Select your Moviydaftar Page.</p>
+        <p>In <a className={link} href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta</a> create an app for Instagram with Facebook Login. Open <a className={link} href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Graph API Explorer</a>, select the app and choose Get User Access Token. Add these permissions.</p>
+        <code className="block break-words rounded-xl bg-slate-100 p-3 text-sm">pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish</code>
+        <p>Generate Access Token, grant access to the Page and paste the user token here. We find the Page and Instagram IDs for you.</p>
+        <form className="space-y-3" onSubmit={e => {
+          e.preventDefault();
+          const token = new FormData(e.currentTarget).get('token');
+          e.currentTarget.reset();
+          void send({ action: 'instagram', token });
+        }}>
+          <input className="w-full rounded-xl border p-3" name="token" type="password" placeholder="Meta user access token" autoComplete="off" required />
+          <button className={button} disabled={busy}>Connect Instagram</button>
+        </form>
+      </>}
+      </section>
+      <section className={card}><h2 className="text-xl font-bold">Recent videos</h2>
+        {!jobs.length && <p>No videos queued yet.</p>}
+        {jobs.map(j => <p key={j.created_at} className="border-t pt-2">{j.created_at.slice(0,16).replace('T',' ')} UTC · {j.state} {j.youtube_id && <a className={link} href={'https://youtu.be/'+j.youtube_id}>YouTube</a>} {j.instagram_id && ' · Instagram ✓'} {j.last_error}</p>)}
+      </section>
+    </>}
+  </main>;
+}

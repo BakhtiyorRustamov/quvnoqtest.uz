@@ -13,6 +13,7 @@
  * Output: videos/<date>-<slug>/video.mp4 + caption.txt + meta.json. Check it, then: npm run video:publish -- videos/<folder>
  */
 import fs from 'node:fs';
+import { headers } from './identity.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -22,11 +23,11 @@ import { VIDEOS_DIR, sbSelect, sbUpdate, slugify, arg } from './env.mjs';
 
 const BASE = String(arg('base', process.env.VIDEO_BASE_URL || 'http://localhost:3000')).replace(/\/$/, '');
 const KEY = process.env.VIDEO_SECRET;
-if (!KEY) throw new Error('VIDEO_SECRET is missing in .env');
+if (!KEY && !process.env.ACTIONS_ID_TOKEN_REQUEST_URL) throw new Error('VIDEO_SECRET is missing in .env');
 const H = { 'content-type': 'application/json', 'x-video-key': KEY };
 
 export async function freshAnswer(question, lang = 'uz') {
-  const r = await fetch(`${BASE}/api/ai/board`, { method: 'POST', headers: H, body: JSON.stringify({ question, lang }) });
+  const r = await fetch(`${BASE}/api/ai/board`, { method: 'POST', headers: KEY ? H : await headers(), body: JSON.stringify({ question, lang }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.lesson) throw new Error(`board failed (${r.status}): ${JSON.stringify(j).slice(0, 200)}`);
   return { id: null, question, lesson: j.lesson, lang };
@@ -35,7 +36,7 @@ export async function freshAnswer(question, lang = 'uz') {
 /** Gemini voice for one part → { file, seconds } */
 export async function voice(text, lang, file) {
   for (let i = 0; i < 3; i++) {
-    const r = await fetch(`${BASE}/api/ai/board/voice`, { method: 'POST', headers: H, body: JSON.stringify({ text, lang }) });
+    const r = await fetch(`${BASE}/api/ai/board/voice`, { method: 'POST', headers: KEY ? H : await headers(), body: JSON.stringify({ text, lang }) });
     if (r.ok) {
       const buf = Buffer.from(await r.arrayBuffer());
       fs.writeFileSync(file, buf);

@@ -1,3 +1,4 @@
+import { isVideoWorker } from '@/lib/socialIdentity';
 import { NextRequest, NextResponse } from 'next/server';
 import { getStore, isDisabled } from '@/lib/store';
 import { clientIp } from '@/lib/rateLimit';
@@ -16,7 +17,7 @@ const STYLE: Record<string, string> = {
 
 /** Gemini voice for one part of a "Mufassal" board explanation → audio/wav. */
 export async function POST(req: NextRequest) {
-  const videoKey = !!process.env.VIDEO_SECRET && req.headers.get('x-video-key') === process.env.VIDEO_SECRET;
+  const videoKey = (!!process.env.VIDEO_SECRET && req.headers.get('x-video-key') === process.env.VIDEO_SECRET) || await isVideoWorker(req);
   const user = videoKey ? null : await getStore().getCurrent();
   if (!videoKey && !user) return NextResponse.json({ error: 'no_user' }, { status: 401 });
   if (user && isDisabled(user)) return NextResponse.json({ error: 'account_disabled' }, { status: 403 });

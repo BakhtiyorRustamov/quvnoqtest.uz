@@ -41,6 +41,7 @@ export default function AdminApp() {
     <div className="max-w-6xl mx-auto px-4 py-6">
       <header className="flex items-center gap-3 flex-wrap">
         <h1 className="text-xl font-bold text-slate-900">QuvnoqTest admin</h1>
+        <a href="/admin/videos" className="rounded-lg bg-blue-800 px-4 py-2 font-bold text-white">Videos</a>
         <button
           onClick={async () => {
             await fetch('/api/admin/login', { method: 'DELETE' });

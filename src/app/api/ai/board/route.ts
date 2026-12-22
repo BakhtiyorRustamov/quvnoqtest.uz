@@ -1,3 +1,4 @@
+import { isVideoWorker } from '@/lib/socialIdentity';
 import { queueSchoolQuestion } from '@/lib/socialVideo';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getStore, isDisabled, hasSupabase } from '@/lib/store';
@@ -23,7 +24,7 @@ export const maxDuration = 60;
  * /api/ai; the plan quota (see src/lib/plans.ts) is what limits how many a user gets.
  */
 export async function POST(req: NextRequest) {
-  if (isVideoKey(req)) {
+  if (isVideoKey(req) || await isVideoWorker(req)) {
     const b = await req.json().catch(() => ({}));
     const q = String(b.question ?? '').trim().slice(0, 500);
     if (!q) return NextResponse.json({ error: 'empty' }, { status: 400 });
