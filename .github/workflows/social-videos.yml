@@ -1,5 +1,8 @@
 name: MoviyDaftar videos
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/social-videos.yml']
   schedule:
     - cron: '8,23,38,53 * * * *'
   workflow_dispatch:
@@ -33,12 +36,18 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'ready=' + Boolean(ready) + '\n');
           JS
       - name: Install video tools
-        if: steps.queue.outputs.ready == 'true'
+        if: github.event_name == 'push' || steps.queue.outputs.ready == 'true'
         run: |
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
+      - name: Test the deployed recorder without publishing
+        if: github.event_name == 'push'
+        timeout-minutes: 5
+        env:
+          VIDEO_BASE_URL: https://www.moviydaftar.uz
+        run: node scripts/video/check-recorder.mjs
       - name: Record and publish up to three jobs
-        if: steps.queue.outputs.ready == 'true'
+        if: github.event_name != 'push' && steps.queue.outputs.ready == 'true'
         env:
           VIDEO_BASE_URL: https://www.moviydaftar.uz
         run: node scripts/video/worker.mjs
