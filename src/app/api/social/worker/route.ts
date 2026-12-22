@@ -27,12 +27,12 @@ export async function POST(req: Request) {
     const { data: job } = await current().select('pending,attempts,youtube_id,instagram_id').eq('id',id).eq('lease',lease).eq('state','working').single();
     if (!job) return json({}, 409);
     const object = id + '-' + lease + '.mp4';
-    async function patch(fields: Record<string, unknown>) {
+    const patch = async (fields: Record<string, unknown>) => {
       let q = current().update(fields).eq('id',id).eq('lease',lease);
       q = job.pending ? q.eq('pending',job.pending) : q.is('pending',null);
       const { error } = await q.select('id').single();
       if (error) throw error;
-    }
+    };
     if (action === 'failed') {
       await patch({ state: job.pending || job.attempts >= 3 ? 'review' : 'queued', lease: null,
         last_error: job.pending ? 'Check ' + job.pending + ' for an unconfirmed upload' : String(reason).slice(0,100),
