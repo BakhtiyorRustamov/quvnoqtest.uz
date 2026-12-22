@@ -87,10 +87,16 @@ export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
       </section>
       <section className={card}><h2 className="text-xl font-bold">Instagram · @moviydaftar</h2>
       {connected('instagram') || <>
-        <p>Instagram → Edit profile → Facebook → Connect. Select your Moviydaftar Page.</p>
-        <p>In <a className={link} href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta</a> create an app for Instagram with Facebook Login. Open <a className={link} href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Graph API Explorer</a>, select the app and choose Get User Access Token. Add these permissions.</p>
+        <ol className="list-decimal space-y-3 pl-5">
+          <li>In Instagram, open <strong>Edit profile → Facebook → Connect</strong> and select the Moviydaftar Facebook Page. Skip this if already linked.</li>
+          <li>In <a className={link} href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta for Developers</a>, choose <strong>Create app</strong>. Enter MoviyDaftar and your contact email.</li>
+          <li>On <strong>Use cases</strong>, tap <strong>Content management</strong> or <strong>All</strong>. Select <strong>Manage messaging &amp; content on Instagram</strong> and tap <strong>Next</strong>. On a phone, rotate sideways or swipe left across the list to see the checkbox.</li>
+          <li>On <strong>Business</strong>, select the portfolio that manages your Page if you have one. Complete the remaining screens and open the app dashboard.</li>
+          <li>Open <strong>Use cases → Customize</strong> for Instagram. Choose <strong>API setup with Facebook Login</strong> for the linked Page.</li>
+          <li>Open <a className={link} href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Graph API Explorer</a>, select MoviyDaftar and choose <strong>Get User Access Token</strong>. Add the four permissions below.</li>
+        </ol>
         <code className="block break-words rounded-xl bg-slate-100 p-3 text-sm">pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish</code>
-        <p>Generate Access Token, grant access to the Page and paste the user token here. We find the Page and Instagram IDs for you.</p>
+        <p>Click <strong>Generate Access Token</strong> and grant access to the Moviydaftar Page. Clear any autofilled password below and paste only the token from Meta.</p>
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault();
           const token = new FormData(e.currentTarget).get('token');
