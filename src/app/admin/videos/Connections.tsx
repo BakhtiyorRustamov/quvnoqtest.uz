@@ -92,11 +92,21 @@ export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
           <li>In <a className={link} href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta for Developers</a>, choose <strong>Create app</strong>. Enter MoviyDaftar and your contact email.</li>
           <li>On <strong>Use cases</strong>, tap <strong>Content management</strong> or <strong>All</strong>. Select <strong>Manage messaging &amp; content on Instagram</strong> and tap <strong>Next</strong>. On a phone, rotate sideways or swipe left across the list to see the checkbox.</li>
           <li>On <strong>Business</strong>, select the portfolio that manages your Page if you have one. Complete the remaining screens and open the app dashboard.</li>
-          <li>Open <strong>Use cases → Customize</strong> for Instagram. Choose <strong>API setup with Facebook Login</strong> for the linked Page.</li>
+          <li>Open <strong>Use cases → Customize → API setup with Facebook Login</strong>. Meta may default to Unified login; this connection uses the Facebook Page flow. Sign in as your personal Facebook account that manages the Page.</li>
           <li>Open <a className={link} href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Graph API Explorer</a>, select MoviyDaftar and choose <strong>Get User Access Token</strong>. Add the four permissions below.</li>
         </ol>
         <code className="block break-words rounded-xl bg-slate-100 p-3 text-sm">pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish</code>
-        <p>Click <strong>Generate Access Token</strong> and grant access to the Moviydaftar Page. Clear any autofilled password below and paste only the token from Meta.</p>
+        <p>Click <strong>Generate Access Token</strong>. In the permission dialog, select the MoviyDaftar Page and linked Instagram account, not an old Page. Paste the new User Token below.</p>
+        <details className="rounded-xl bg-blue-50 p-4 text-sm">
+          <summary className="cursor-pointer font-bold text-blue-900">Cannot find MoviyDaftar? Check Page access</summary>
+          <ol className="mt-3 list-decimal space-y-3 pl-5">
+            <li>Open <a className={link} href="https://business.facebook.com/settings/" target="_blank" rel="noreferrer">Meta Business Settings</a>. Select the business portfolio that owns MoviyDaftar (it may still be named QuvnoqTest.Uz).</li>
+            <li>Under Accounts → Pages, check the MoviyDaftar Page is present. Under Accounts → Instagram accounts, check @moviydaftar is present and linked to that Page. Make sure your personal Facebook account has access to both and can manage content.</li>
+            <li>In Graph API Explorer, reauthorize the app and select MoviyDaftar in the Page access dialog. If Meta remembers only an old Page, review the app's access in <a className={link} href="https://www.facebook.com/settings?tab=business_tools" target="_blank" rel="noreferrer">Business integrations</a> and update its Page and Instagram access.</li>
+            <li>To confirm, paste this request into the Graph API Explorer request bar and press Submit. It should return the MoviyDaftar Page and the Instagram username.</li>
+          </ol>
+          <code className="mt-3 block break-all rounded-lg bg-white p-3">me/accounts?fields=id,name,instagram_business_account{'{id,username}'}</code>
+        </details>
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault();
           const token = new FormData(e.currentTarget).get('token');

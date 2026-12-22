@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes, createHash } from 'node:crypto';
 import { isAdmin, ADMIN_COOKIE } from '@/lib/admin';
 import { sbAdmin } from '@/lib/supabaseAdmin';
+import { findInstagramAccount } from '@/lib/instagramConnection';
 import { graph, googleToken, origin, redirectUri, saveAccount, open, seal } from '@/lib/socialAccounts';
 
 const error = (message: string) => NextResponse.json({ error: message }, { status: 400 });
@@ -47,14 +48,11 @@ export async function POST(req: NextRequest) {
       res.cookies.set(cookie, '', { path: '/api/admin/videos', maxAge: 0 });
       return res;
     } else if (b.action === 'instagram' && typeof b.token === 'string') {
-      const result = await fetch(graph + '/me/accounts?fields=name,access_token,instagram_business_account{id,username}&limit=100',
-        { headers: { Authorization: 'Bearer ' + b.token.trim() }, cache: 'no-store' });
-      const pages = (await result.json()).data;
-      const page = pages?.find((row: { instagram_business_account?: { username?: string } }) =>
-        row.instagram_business_account?.username?.toLowerCase() === 'moviydaftar');
-      if (!page?.access_token || !page.instagram_business_account.id)
-        return error('Cannot find @moviydaftar. Link it to the Facebook Page and generate a User Token with Page and Instagram permissions.');
-      await saveAccount('instagram', '@moviydaftar', { pageToken: page.access_token, igId: page.instagram_business_account.id });
+      const token = b.token.trim();
+      if (!token || /\s/.test(token)) return error('Paste the complete Meta User Access Token, not a password.');
+      const connection = await findInstagramAccount(graph, token);
+      if ('error' in connection) return error(connection.error);
+      await saveAccount('instagram', '@moviydaftar', connection);
     } else return error('Unknown request.');
     return NextResponse.json({ ok: true });
   } catch {
