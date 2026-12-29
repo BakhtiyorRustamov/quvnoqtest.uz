@@ -32,6 +32,9 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           import { call } from './scripts/video/identity.mjs';
+          if (process.env.GITHUB_EVENT_NAME !== 'schedule') {
+            await call('checkConnections').catch(() => console.warn('Connection check unavailable'));
+          }
           const { ready } = await call('ready');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'ready=' + Boolean(ready) + '\n');
           JS
@@ -47,7 +50,7 @@ jobs:
           VIDEO_BASE_URL: https://www.moviydaftar.uz
         run: node scripts/video/check-recorder.mjs
       - name: Record and publish up to three jobs
-        if: steps.queue.outputs.ready == 'true'
+        if: github.event_name != 'push' && steps.queue.outputs.ready == 'true'
         env:
           VIDEO_BASE_URL: https://www.moviydaftar.uz
         run: node scripts/video/worker.mjs
