@@ -47,7 +47,7 @@ jobs:
           VIDEO_BASE_URL: https://www.moviydaftar.uz
         run: node scripts/video/check-recorder.mjs
       - name: Record and publish up to three jobs
-        if: github.event_name != 'push' && steps.queue.outputs.ready == 'true'
+        if: steps.queue.outputs.ready == 'true'
         env:
           VIDEO_BASE_URL: https://www.moviydaftar.uz
         run: node scripts/video/worker.mjs
