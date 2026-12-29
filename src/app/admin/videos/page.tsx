@@ -1,5 +1,6 @@
 import { isAdmin } from '@/lib/admin';
 import { sbAdmin } from '@/lib/supabaseAdmin';
+import { youtubeVisibility, instagramIssue, account } from '@/lib/socialAccounts';
 import Connections from './Connections';
 
 export const dynamic = 'force-dynamic';
@@ -11,5 +12,12 @@ export default async function Videos() {
   const { data, error } = await sbAdmin().from('social_connections').select('platform,label').eq('enabled', true);
   if (error) throw Error('Publishing settings unavailable');
   const { data: jobs } = await sbAdmin().from('social_videos').select('state,created_at,youtube_id,instagram_id,last_error').order('created_at', { ascending: false }).limit(8);
-  return <Connections accounts={data} signedIn jobs={jobs || []} />;
+  const ids = (jobs || []).flatMap(j => j.youtube_id ? [String(j.youtube_id)] : []);
+  const [visibility, issue] = await Promise.all([
+    youtubeVisibility(ids),
+    data.some(row => row.platform === 'instagram')
+      ? account('instagram').then(a => 'pageToken' in a ? instagramIssue(a) : '').catch(() => 'Could not check Instagram.')
+      : Promise.resolve('')
+  ]);
+  return <Connections accounts={data} signedIn jobs={jobs || []} visibility={visibility} instagramWarning={issue} />;
 }

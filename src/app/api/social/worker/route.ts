@@ -1,5 +1,5 @@
 import { sbAdmin } from '@/lib/supabaseAdmin';
-import { account, activeAccounts, googleToken, graph, instagramIssue } from '@/lib/socialAccounts';
+import { account, activeAccounts, googleToken, graph, instagramIssue, youtubeVisibility } from '@/lib/socialAccounts';
 import { isVideoWorker } from '@/lib/socialIdentity';
 
 export const maxDuration = 60;
@@ -10,6 +10,17 @@ export async function POST(req: Request) {
   const bucket = db.storage.from('social-renders');
   try {
     const { action, id, lease, meta, bytes, container, result, reason } = await req.json();
+    if (action === 'checkConnections') {
+      const platforms = await activeAccounts();
+      const { data } = await db.from('social_videos').select('youtube_id').not('youtube_id','is',null)
+        .order('created_at', { ascending: false }).limit(8);
+      const visibility = await youtubeVisibility((data ?? []).map(row => String(row.youtube_id)));
+      const ig = platforms.includes('instagram') ? await account('instagram') : null;
+      const issue = ig && 'pageToken' in ig ? await instagramIssue(ig) : 'Disconnected';
+      // Only non-identifying status values go into deployment logs.
+      console.info('[publishing-check]', JSON.stringify({ youtube: Object.values(visibility), instagram: issue || 'ok' }));
+      return json({ checked: true });
+    }
     if (action === 'ready' || action === 'claim') {
       const platforms = await activeAccounts();
       if (!platforms.length) return json({ ready: false });
@@ -18,21 +29,24 @@ export async function POST(req: Request) {
         if (error) throw error;
         return json({ ready: !!data.length });
       }
-      const { data, error } = await db.rpc('claim_social_video');
-      if (error) throw error;
-      const claimed = data?.[0];
-      if (claimed?.youtube_id && !claimed.instagram_id && platforms.includes('instagram')) {
-        const a = await account('instagram');
-        const issue = 'pageToken' in a ? await instagramIssue(a) : '';
-        if (issue.startsWith('Instagram token') || issue.startsWith('Instagram permission')) {
-          const { error: stopError } = await db.from('social_videos')
-            .update({state:'review', lease:null, last_error:issue})
-            .eq('id',claimed.id).eq('lease',claimed.lease).is('pending',null);
-          if (stopError) throw stopError;
-          return json({ job:null });
+      for (let i = 0; i < 3; i++) {
+        const { data, error } = await db.rpc('claim_social_video');
+        if (error) throw error;
+        const claimed = data?.[0];
+        if (claimed?.youtube_id && !claimed.instagram_id && platforms.includes('instagram')) {
+          const a = await account('instagram');
+          const issue = 'pageToken' in a ? await instagramIssue(a) : '';
+          if (issue.startsWith('Instagram token') || issue.startsWith('Instagram permission')) {
+            const { error: stopError } = await db.from('social_videos')
+              .update({state:'review', lease:null, last_error:issue})
+              .eq('id',claimed.id).eq('lease',claimed.lease).is('pending',null);
+            if (stopError) throw stopError;
+            continue;
+          }
         }
+        return json({ job: claimed, platforms, storage: process.env.NEXT_PUBLIC_SUPABASE_URL });
       }
-      return json({ job: claimed, platforms, storage: process.env.NEXT_PUBLIC_SUPABASE_URL });
+      return json({job:null});
     }
     if (!id || !lease) return json({}, 400);
     const current = () => db.from('social_videos');

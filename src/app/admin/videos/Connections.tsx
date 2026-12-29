@@ -3,6 +3,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 type Props = {
+  visibility?: Record<string, string>;
+  instagramWarning?: string;
   signedIn: boolean;
   accounts: { platform: string; label: string }[];
   jobs?: { state: string; created_at: string; youtube_id: string | null; instagram_id: string | null; last_error: string | null }[];
@@ -13,7 +15,7 @@ const button = 'rounded-xl bg-blue-800 px-4 py-3 text-white font-bold disabled:o
 const link = 'font-bold text-blue-800 underline';
 const card = 'my-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4';
 
-export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
+export default function Connections({ signedIn, accounts, jobs = [], visibility = {}, instagramWarning }: Props) {
   const router = useRouter();
   const [renew, setRenew] = useState(false);
   const pending = jobs.some(j => j.state === 'working' || j.state === 'queued');
@@ -96,6 +98,7 @@ export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
       </section>
       <section className={card}><h2 className="text-xl font-bold">Instagram · @moviydaftar</h2>
       {connected('instagram')}
+      {instagramWarning && <p className="font-bold text-orange-800">{instagramWarning}</p>}
       {connected('instagram') && <button className={link} type="button" onClick={() => setRenew(!renew)}>{renew ? 'Cancel' : 'Reconnect Instagram'}</button>}
       {(!connected('instagram') || renew) && <>
         <ol className="list-decimal space-y-3 pl-5">
@@ -135,7 +138,7 @@ export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
         <a href="https://github.com/BakhtiyorRustamov/quvnoqtest.uz/actions/workflows/social-videos.yml" target="_blank" rel="noreferrer" className={link}>View runs or start a batch on GitHub</a>
         {jobs.map(j => <div key={j.created_at} className="space-y-1 border-t pt-3 text-sm">
           <p className="font-bold">{j.created_at.slice(0,16).replace('T',' ')} UTC · {j.state === 'working' ? 'Processing' : j.state === 'review' ? 'Needs attention' : j.state === 'queued' && j.last_error ? 'Retry queued' : j.state}</p>
-          <p>YouTube · {j.youtube_id ? <a target="_blank" rel="noreferrer" className={link} href={'https://studio.youtube.com/video/'+j.youtube_id+'/edit'}>Uploaded · Check visibility in Studio</a> : accounts.some(a => a.platform === 'youtube') ? 'No confirmed upload' : 'Disconnected'}</p>
+          <p>YouTube · {j.youtube_id ? <a target="_blank" rel="noreferrer" className={link} href={'https://studio.youtube.com/video/'+j.youtube_id+'/edit'}>Uploaded · {visibility[j.youtube_id] || 'Check visibility'} · Studio</a> : accounts.some(a => a.platform === 'youtube') ? 'No confirmed upload' : 'Disconnected'}</p>
           <p>Instagram · {j.instagram_id ? 'Published ✓' : accounts.some(a => a.platform === 'instagram') ? 'No confirmed upload' : 'Disconnected'}</p>
           {j.last_error && <p className="font-semibold text-orange-800">{j.last_error}</p>}
         </div>)}

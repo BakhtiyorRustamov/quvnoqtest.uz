@@ -114,10 +114,10 @@ export default function G11Practice({ questions, color, locale, lang }: { questi
       {q.table && (
         <div className="mx-auto my-3 max-w-md overflow-x-auto rounded-xl border border-sky-200">
           <table aria-label={q.prompt} className="w-full text-center text-sm font-bold tabular-nums text-ink">
-            <thead className="bg-sky-100"><tr>{q.table.headers.map(h => <th key={h} scope="col" className="px-2 py-2">{h}</th>)}</tr></thead>
+            <thead className="bg-sky-100"><tr>{q.table.headers.map((h,k) => <th key={k} colSpan={k === 1 && q.table?.headers.length === 2 ? q.table.rows[0].length - 1 : 1} scope="col" className="px-1 py-2">{h}</th>)}</tr></thead>
             <tbody>{q.table.rows.map((row, i) => (
               <tr key={i} className="border-t border-sky-100 bg-white even:bg-sky-50">
-                {row.map((cell,j) => <td key={j} className="px-2 py-1.5">{cell}</td>)}
+                {row.map((cell,j) => <td key={j} className="px-1 py-1.5">{cell}</td>)}
               </tr>
             ))}</tbody>
           </table>

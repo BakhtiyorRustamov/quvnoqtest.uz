@@ -118,7 +118,8 @@ export const MATH_51: BoardLesson = {
   questions: [
     {
       id: 'p51q1',
-      prompt: 'Futbol jamoasi oʻyinlarda kiritgan gollar: 2 0 1 4 0 1 2 1 1 0 3 1 3 0 1 1 6 2 1 3 1 2 0 2. 1 gol necha marta uchragan (chastotasi)?',
+      prompt: 'Jadvalda 24 ta oʻyinda urilgan gollar soni berilgan. Jamoa nechta oʻyinda aynan 1 ta gol urgan?',
+      table: {"headers": ["Oʻyin", "Gollar soni"], "rows": [["1–6", "2", "0", "1", "4", "0", "1"], ["7–12", "2", "1", "1", "0", "3", "1"], ["13–18", "3", "0", "1", "1", "6", "2"], ["19–24", "1", "3", "1", "2", "0", "2"]]},
       hint: 'Har bir «1» ni sanang.',
       explanation: 'Birinchi 12 tasida 5 ta, keyingi 12 tasida 4 ta — jami 9.',
       widget: { type: 'number_answer', props: { answer: 9 } }
@@ -139,7 +140,8 @@ export const MATH_51: BoardLesson = {
     },
     {
       id: 'p51q4',
-      prompt: 'Samandar 30 kun avtobusdagi yoʻlovchilarni sanadi: 17 25 32 19 54 30 22 15 38 8 21 29 37 25 42 35 19 31 26 7 22 11 27 44 24 22 32 18 40 29. Necha kunda 10 nafardan kam yoʻlovchi boʻlgan?',
+      prompt: 'Samandar har kuni avtobusdagi yoʻlovchilarni sanadi. 30 kun ichida necha kun yoʻlovchilar soni 10 nafardan kam boʻlgan?',
+      table: {"headers": ["Kun", "Yoʻlovchilar soni"], "rows": [["1–5", "17", "25", "32", "19", "54"], ["6–10", "30", "22", "15", "38", "8"], ["11–15", "21", "29", "37", "25", "42"], ["16–20", "35", "19", "31", "26", "7"], ["21–25", "22", "11", "27", "44", "24"], ["26–30", "22", "32", "18", "40", "29"]]},
       hint: '10 dan kichik sonlarni toping.',
       explanation: '8 va 7 — 2 kun.',
       widget: { type: 'number_answer', props: { answer: 2 } }

@@ -65,3 +65,29 @@ export async function instagramIssue(a: { pageToken: string; igId: string }) {
     return 'Instagram access check failed (Meta ' + code + ').';
   } catch { return 'Instagram access check timed out.'; }
 }
+
+// Batch all recent IDs into one read. Never infer public visibility from an upload ID.
+export async function youtubeVisibility(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  try {
+    const a = await account('youtube');
+    if (!('refresh_token' in a)) return {};
+    const token = await googleToken({client_id: a.client_id, client_secret: a.client_secret,
+      refresh_token: a.refresh_token, grant_type: 'refresh_token'});
+    const query = new URLSearchParams({part:'status', id:ids.join(','), fields:'items(id,status(privacyStatus,uploadStatus))'});
+    const r = await fetch('https://www.googleapis.com/youtube/v3/videos?' + query, {
+      headers:{Authorization:'Bearer '+token.access_token}, cache:'no-store', signal:AbortSignal.timeout(7000)
+    });
+    if (!r.ok) return {};
+    const items = (await r.json()).items;
+    const result: Record<string, string> = {};
+    for (const item of items) {
+      if (!ids.includes(item.id)) continue;
+      const privacy = item.status?.privacyStatus;
+      const upload = item.status?.uploadStatus;
+      if (['rejected','deleted','failed'].includes(upload)) result[item.id] = upload;
+      else if (['private','public','unlisted'].includes(privacy)) result[item.id] = privacy + (upload === 'uploaded' ? ' · processing' : '');
+    }
+    return result;
+  } catch { return {}; }
+}
