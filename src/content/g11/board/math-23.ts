@@ -143,7 +143,7 @@ export const MATH_23: BoardLesson = {
     },
     {
       id: 'm23q5',
-      prompt: 'Jadvaldan: har bir funksiyaga uning integralini moslang.',
+      prompt: 'Har bir funksiyani unga mos aniqmas integral bilan juftlang.',
       hint: 'Jadvalning ikkinchi qismini eslang.',
       explanation: '1/cos²x → tg x, 1/sin²x → −ctg x, 1/(1 + x²) → arctg x, aˣ → aˣ/ln a.',
       widget: {

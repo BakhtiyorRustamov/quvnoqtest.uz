@@ -261,11 +261,14 @@ function ReviewItem({
                 )}
               </div>
 
-              <ReviewChat context={context} locale={locale} />
+
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+      <div hidden={!open} className="px-3.5 pb-4">
+        <ReviewChat context={context} locale={locale} active={open} />
+      </div>
     </motion.li>
   );
 }

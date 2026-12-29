@@ -111,6 +111,18 @@ export default function G11Practice({ questions, color, locale, lang }: { questi
       </div>
 
       <h3 className="mt-4 text-center text-[19px] font-black leading-snug text-ink text-balance">{q.prompt}</h3>
+      {q.table && (
+        <div className="mx-auto my-3 max-w-md overflow-x-auto rounded-xl border border-sky-200">
+          <table aria-label={q.prompt} className="w-full text-center text-sm font-bold tabular-nums text-ink">
+            <thead className="bg-sky-100"><tr>{q.table.headers.map(h => <th key={h} scope="col" className="px-2 py-2">{h}</th>)}</tr></thead>
+            <tbody>{q.table.rows.map((row, i) => (
+              <tr key={i} className="border-t border-sky-100 bg-white even:bg-sky-50">
+                {row.map((cell,j) => <td key={j} className="px-2 py-1.5">{cell}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
 
       <div className="mt-2 flex justify-center">
         <button type="button" onClick={() => setHint((h) => !h)} className="rounded-full border border-ink/15 bg-white px-3 py-1 text-sm font-black text-ink/70" aria-expanded={hint}>

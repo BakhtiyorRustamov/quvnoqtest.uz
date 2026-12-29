@@ -1,6 +1,7 @@
 import 'server-only';
 import { chat } from '@/lib/lab/llm';
-import { googleKey, groqKey, groqModels } from '@/lib/lab/server';
+import { tutorText, uzTutor } from './tutorText';
+import { groqKey, groqModels } from '@/lib/lab/server';
 import { BOARD_TOOLS_DOC, LAB_LANG, checkPlan, extractJson, type DrawOp } from '@/lib/lab/plan';
 
 /** Mufassal uses a fresh board and narration for each step, followed by a chat question. */
@@ -8,19 +9,11 @@ export type AiBoardStep = { say: string; next: string; draw: DrawOp[]; clear: tr
 export type AiBoardLesson = { title: string; steps: AiBoardStep[]; followUp: string };
 
 /** Board generation needs Groq (it runs on Groq's free models). */
-export const aiBoardConfigured = () => !!groqKey() || !!googleKey();
+export const aiBoardConfigured = () => !!groqKey();
 
-/**
- * Models to try, in order: Qwen 3.8 27B first, GPT-OSS 120B as the fallback.
- * Groq's model ids change, so the Qwen id is looked up in the live list
- * (override with AI_BOARD_MODEL / AI_BOARD_FALLBACK).
- */
 export async function aiBoardModels(): Promise<string[]> {
   const live = await groqModels();
-  const pick = (re: RegExp[]) => re.map((r) => live.find((id) => r.test(id))).find(Boolean);
-  const primary = process.env.AI_BOARD_MODEL || pick([/qwen.?3\.8.*27b/i, /qwen.?3[.\d]*-?27b/i, /qwen.?3/i]);
-  const fallback = process.env.AI_BOARD_FALLBACK || 'openai/gpt-oss-120b';
-  return [...new Set([primary, fallback].filter((m): m is string => !!m && live.includes(m)))];
+  return ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'].filter(id => live.includes(id));
 }
 
 const NEXT_DEFAULT: Record<string, string[]> = {
@@ -59,7 +52,8 @@ RULES:
 
 /** Turn a model reply into a lesson (throws if unusable). */
 function buildLesson(raw: string, lang: string): AiBoardLesson {
-  const json = extractJson(raw) as Record<string, unknown>;
+  const json = JSON.parse(JSON.stringify(extractJson(raw)), (_key, value) =>
+    typeof value === 'string' ? tutorText(value) : value) as Record<string, unknown>;
   const { plan } = checkPlan(json);
   if (!plan || plan.steps.length < MIN_BOARD_STEPS) throw new Error('too few parts');
   const rawSteps = (Array.isArray(json.steps) ? json.steps : []) as Record<string, unknown>[];
@@ -76,37 +70,6 @@ function buildLesson(raw: string, lang: string): AiBoardLesson {
   return { title: plan.title, steps, followUp: str(json.followUp, 240) };
 }
 
-/** Gemini (paid key) text model for the board; Groq models are the fallback. */
-const GEMINI_BOARD_MODEL = () => process.env.AI_BOARD_GEMINI || 'gemini-flash-latest';
-async function geminiBoard(system: string, user: string, model: string): Promise<{ ok: true; raw: string; tokens: number } | { ok: false; error: string }> {
-  const key = googleKey();
-  if (!key) return { ok: false, error: 'no google key' };
-  try {
-    const send = (thinking: boolean) =>
-      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: user }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.4, maxOutputTokens: 8000, ...(thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) }
-        }),
-        signal: AbortSignal.timeout(45_000)
-      });
-    let res = await send(true);
-    // some models reject thinkingBudget 0 — ask again without it
-    if (res.status === 400) res = await send(false);
-    const text = await res.text();
-    if (!res.ok) return { ok: false, error: `${model} ${res.status}: ${text.slice(0, 200)}` };
-    const d = JSON.parse(text);
-    const raw = (d.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
-    if (!raw) return { ok: false, error: 'gemini: empty' };
-    return { ok: true, raw, tokens: d.usageMetadata?.totalTokenCount ?? 0 };
-  } catch (e) {
-    return { ok: false, error: `gemini: ${(e as Error).message}` };
-  }
-}
-
 export async function makeAiBoard(opts: { question: string; context?: string; lang: string; grade: number; voice?: boolean }) {
   const models = await aiBoardModels();
   const user = [
@@ -116,22 +79,9 @@ export async function makeAiBoard(opts: { question: string; context?: string; la
       ? `(The student spoke this question; automatic speech recognition may have misheard some words. Work out the intended school question. If you had to guess a lot, start part 1's "say" with one short sentence saying what you understood.)`
       : ''
   ].join('\n');
-  const system = systemPrompt(opts.lang, opts.grade);
+  const system = systemPrompt(opts.lang, opts.grade) + (opts.lang === 'uz' ? '\n' + uzTutor + ' JSON shaklini saqlang.' : '');
   let tokens = 0;
   const errors: string[] = [];
-  for (const gm of [GEMINI_BOARD_MODEL(), 'gemini-flash-lite-latest']) {
-    const g = await geminiBoard(system, user, gm);
-    if (!g.ok) {
-      errors.push(g.error);
-      continue;
-    }
-    tokens += g.tokens;
-    try {
-      return { lesson: buildLesson(g.raw, opts.lang), model: gm, tokens, errors };
-    } catch (e) {
-      errors.push(`${gm}: ${(e as Error).message}`);
-    }
-  }
   for (const model of models) {
     const r = await chat({
       provider: 'groq',
@@ -142,7 +92,7 @@ export async function makeAiBoard(opts: { question: string; context?: string; la
       maxTokens: 5200,
       temperature: 0.4,
       // Qwen 3 thinks out loud by default; the board needs the answer only
-      extra: /qwen/i.test(model) ? { reasoning_effort: 'none' } : undefined
+      extra: { reasoning_effort: /qwen/i.test(model) ? 'none' : 'low' }
     });
     if (!r.ok) {
       errors.push(`${model}: ${r.error}`);

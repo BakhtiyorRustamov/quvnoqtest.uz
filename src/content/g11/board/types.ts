@@ -59,6 +59,7 @@ export type LessonStep = {
 export type PracticeQuestion = {
   id: string;
   prompt: string;
+  table?: { headers: string[]; rows: string[][] };
   hint: string;
   /** shown after the question is solved */
   explanation: string;

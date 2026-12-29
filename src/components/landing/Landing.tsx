@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useUser } from '@/components/providers/UserProvider';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -145,6 +146,19 @@ export default function Landing() {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
+  const { ensureUser, update } = useUser();
+  const gradeSave = useRef(Promise.resolve(true));
+  const [saveFailed, setSaveFailed] = useState(false);
+  function selectGrade(grade: number) {
+    setSaveFailed(false);
+    gradeSave.current = gradeSave.current.then(async () => {
+      const account = await ensureUser(grade, locale);
+      if (!account) return false;
+      return (await update({ grade }))?.grade === grade;
+    }).catch(() => false);
+    const save = gradeSave.current;
+    void save.then(ok => { if (gradeSave.current === save) setSaveFailed(!ok); });
+  }
   const reduce = useReducedMotion();
   const { play } = useSound();
 
@@ -229,7 +243,10 @@ export default function Landing() {
     }
     play('win');
     setFlight({ s, grade: openDef.grade });
-    setTimeout(() => router.push(dest), reduce ? 0 : 700);
+    void Promise.all([gradeSave.current, new Promise(resolve => setTimeout(resolve, reduce ? 0 : 700))]).then(([ok]) => {
+      if (ok) router.push(dest);
+      else setFlight(null);
+    });
   }
 
   return (
@@ -296,6 +313,7 @@ export default function Landing() {
                   onOpen={(n) => {
                     play('pop');
                     setOpenGrade(n);
+                    selectGrade(n);
                   }}
                 />
               ))}
@@ -390,6 +408,9 @@ export default function Landing() {
                   className="relative flex min-h-0 flex-1 flex-col p-3 sm:p-5"
                   style={{ background: `radial-gradient(100% 55% at 50% 0%, ${gradeColor(openDef.grade)}33, transparent 62%), linear-gradient(180deg, #101f4a, #0a1330)` }}
                 >
+                  {saveFailed && <button className="rounded-lg bg-white p-2 text-ink" onClick={() => selectGrade(openDef.grade)}>
+                    {locale === 'ru' ? 'Класс не сохранён. Повторить' : locale === 'en' ? 'Grade was not saved. Retry' : 'Sinf saqlanmadi. Qayta urinish'}
+                  </button>}
                   <div className="mb-3 flex shrink-0 items-center justify-between">
                     <h2 className="font-black text-white text-base sm:text-2xl drop-shadow">📚 {t('landing.subjectsOf', { grade: openDef.grade })}</h2>
                     <button

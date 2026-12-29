@@ -11,5 +11,5 @@ export const dynamic = 'force-dynamic';
 export default async function AiPage() {
   const user = await getStore().getCurrent();
   if (!user) redirect('/dashboard');
-  return <AiChat />;
+  return <AiChat key={user.publicId} accountId={user.publicId} />;
 }

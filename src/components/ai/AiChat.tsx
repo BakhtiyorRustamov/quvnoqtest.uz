@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
@@ -11,11 +12,12 @@ import { BOARD_TEXT, BoardMessage, boardErrorText, chatTurns, requestBoard, voic
 import MicButton from './MicButton';
 import { useUser } from '@/components/providers/UserProvider';
 
+type Thread = { id: string; title: string; messages: ChatMsg[]; replyMode: boolean };
 type Usage = { messages: number; tokens: number };
 const LIMITS = { messages: 100, tokens: 100000 };
 
 /** AI tutor chat (SRS §6.9): usage display, pre-send limit gating UI, friendly errors. */
-export default function AiChat() {
+export default function AiChat({ accountId }: { accountId: string }) {
   const t = useTranslations('ai');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -35,6 +37,55 @@ export default function AiChat() {
   const [freeTrial, setFreeTrial] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const storageKey = 'moviydaftar:ai:1:' + accountId;
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [current, setCurrent] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [storageError, setStorageError] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [archived, setArchived] = useState<number[]>([]);
+  const threadRef = useRef('');
+  const copy = locale === 'ru' ? ['История', 'Новый чат', 'Удалить', 'Только в этом браузере', 'Не удалось сохранить чат', 'Открыть объяснение', 'Удалить этот чат?'] :
+    locale === 'en' ? ['History', 'New chat', 'Delete', 'Only in this browser', 'Could not save chat', 'Open explanation', 'Delete this chat?'] :
+    ['Suhbatlar', 'Yangi suhbat', 'Oʻchirish', 'Faqat shu brauzerda saqlanadi', 'Suhbat saqlanmadi', 'Tushuntirishni ochish', 'Bu suhbat oʻchirilsinmi?'];
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(saved)) setThreads(saved.filter(x => typeof x?.id === 'string' && typeof x.title === 'string' && Array.isArray(x.messages)).slice(0, 30));
+    } catch { setStorageError(true); }
+    threadRef.current = crypto.randomUUID();
+    setCurrent(threadRef.current);
+    setLoaded(true);
+  }, [storageKey]);
+  useEffect(() => {
+    if (!loaded || !current || !msgs.length) return;
+    const first = msgs.find(m => m.role === 'user');
+    if (!first || first.role !== 'user') return;
+    const thread = { id: current, title: first.content.slice(0, 75), messages: msgs.filter(m => m.role !== 'board' || m.state === 'ready'), replyMode };
+    setThreads(old => [thread, ...old.filter(x => x.id !== current)].slice(0, 30));
+  }, [msgs, replyMode, current, loaded]);
+  const initialRead = useRef(true);
+  useEffect(() => {
+    if (!loaded) return;
+    if (initialRead.current) { initialRead.current = false; return; }
+    try { localStorage.setItem(storageKey, JSON.stringify(threads)); setStorageError(false); }
+    catch { setStorageError(true); }
+  }, [threads, storageKey, loaded]);
+
+  function selectChat(thread?: Thread) {
+    threadRef.current = thread?.id ?? crypto.randomUUID();
+    setCurrent(threadRef.current);
+    const messages = thread?.messages ?? [];
+    setArchived(messages.flatMap(m => m.role === 'board' ? [m.id] : []));
+    setMsgs(messages);
+    setReplyMode(!!thread?.replyMode);
+    setRelated([]);
+    setInput('');
+    setVoice(false);
+    setMicStatus(null);
+    setError(null);
+    setDrawer(false);
+  }
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -57,9 +108,9 @@ export default function AiChat() {
   }, [msgs.length, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   // site lessons that match each question, shown under the answer (both brief and detailed modes)
   const [related, setRelated] = useState<{ after: number; items: { title: string; subject: string; label: string; href: string }[] }[]>([]);
-  const findLessons = (q: string, after: number) =>
+  const findLessons = (q: string, after: number, thread = threadRef.current) =>
     api<{ lessons: { title: string; subject: string; label: string; href: string }[] }>(`/api/ai/lessons?q=${encodeURIComponent(q)}`).then(({ data }) => {
-      if (data?.lessons?.length) setRelated((r) => [...r, { after, items: data.lessons }]);
+      if (thread === threadRef.current && data?.lessons?.length) setRelated((r) => [...r, { after, items: data.lessons }]);
     });
   const hasBoard = msgs.some((m) => m.role === 'board');
   const boardBusy = msgs.some((m) => m.role === 'board' && m.state === 'loading');
@@ -98,7 +149,7 @@ export default function AiChat() {
 
   async function send() {
     const text = input.trim();
-    if (!text || busy || limitHit || !configured) return;
+    if (!text || busy || boardBusy || limitHit || !configured) return;
     setError(null);
     setInput('');
     const history = chatTurns(msgs).slice(-4);
@@ -128,9 +179,27 @@ export default function AiChat() {
   return (
     <main className="min-h-screen flex flex-col">
       <BackBar />
-      <div className="flex-1 w-full max-w-2xl mx-auto px-3 flex flex-col pb-4">
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-3 lg:flex-row lg:gap-6">
+        <button className="mt-2 self-start rounded-full bg-sky-100 px-4 py-2 font-bold text-sky-900 lg:hidden" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>☰ {copy[0]}</button>
+        <aside className={`card mt-3 max-h-[56vh] overflow-y-auto p-3 lg:sticky lg:top-4 lg:block lg:max-h-[85vh] lg:w-64 lg:shrink-0 lg:self-start ${drawer ? 'block' : 'hidden'}`}>
+          <h2 className="mb-3 px-2 text-lg font-black text-ink">{copy[0]}</h2>
+          <button disabled={!loaded || busy || boardBusy} onClick={() => selectChat()} className="w-full rounded-xl bg-sky-700 px-3 py-2.5 font-bold text-white disabled:opacity-50">＋ {copy[1]}</button>
+          <ul className="mt-3 space-y-1">
+            {threads.map(thread => <li key={thread.id} className={`flex items-center rounded-xl ${current === thread.id ? 'bg-sky-100' : 'hover:bg-slate-50'}`}>
+              <button disabled={busy || boardBusy} title={thread.title} aria-current={current === thread.id} className="min-w-0 flex-1 truncate px-2 py-3 text-left text-sm font-bold text-ink" onClick={() => current === thread.id ? setDrawer(false) : selectChat(thread)}>{thread.title}</button>
+              <button disabled={busy || boardBusy} className="shrink-0 rounded-full p-2 text-ink/60 hover:text-red-700" aria-label={copy[2] + ' ' + thread.title} onClick={() => {
+                if (!window.confirm(copy[6])) return;
+                if (current === thread.id) selectChat();
+                setThreads(old => old.filter(x => x.id !== thread.id));
+              }}><Trash2 size={16} /></button>
+            </li>)}
+          </ul>
+          <p className="mt-3 px-2 text-xs font-semibold text-ink/60">{copy[3]}</p>
+        </aside>
+      <div className="mx-auto flex min-w-0 w-full max-w-2xl flex-1 flex-col pb-4">
+        {storageError && <p role="alert" className="text-sm text-red-800">{copy[4]}</p>}
         <div className="flex items-center justify-between gap-3 mt-3 flex-wrap">
-          <h1 className="font-black text-ink text-2xl">🤖 {t('title')}</h1>
+          <h1 className="font-black text-ink text-2xl">{t('title')}</h1>
           {/* usage vs limits (FR-AI-6) */}
           <div className="card px-3.5 py-2 text-[13px] font-extrabold text-ink/70">
             {t('usage', { m: usage.messages, mMax: limits.messages, t: usage.tokens, tMax: limits.tokens })}
@@ -152,7 +221,9 @@ export default function AiChat() {
           {msgs.map((m, i) =>
             m.role === 'board' ? (
               <div key={m.id} className="my-3">
-                <BoardMessage msg={m} locale={locale} onDone={() => boardDone(m.id)} />
+                {archived.includes(m.id)
+                  ? <button className="rounded-xl bg-sky-50 p-3 text-left font-bold text-sky-900" onClick={() => setArchived(ids => ids.filter(id => id !== m.id))}>{copy[5]} · {m.lesson?.title}</button>
+                  : <BoardMessage msg={m} locale={locale} onDone={() => { if (i === msgs.length - 1) boardDone(m.id); }} />}
               </div>
             ) : (
               <Bubble key={i} role={m.role}>
@@ -214,7 +285,7 @@ export default function AiChat() {
         <div className="flex flex-wrap justify-end gap-2 mt-3">
           <MicButton
             locale={locale}
-            hint={() => voiceHint(msgs, `QuvnoqTest. ${user?.grade ?? ''}-sinf maktab darsi.`)}
+            hint={() => voiceHint(msgs, `MoviyDaftar. ${user?.grade ?? ''}-sinf maktab darsi.`)}
             disabled={busy || limitHit || !configured}
             onText={(text) => {
               setInput((v) => (v.trim() ? `${v.trim()} ${text}` : text));
@@ -279,6 +350,7 @@ export default function AiChat() {
           </div>
         )}
       </div>
+      </div>
     </main>
   );
 }
@@ -289,7 +361,7 @@ function Bubble({ role, children }: { role: 'user' | 'assistant'; children: Reac
     <div className={`flex items-end gap-2 my-2 ${isUser ? 'justify-end' : ''}`}>
       {!isUser && <MdMark className="h-8 w-8 shrink-0" />}
       <div
-        className={`max-w-[80%] px-4 py-2.5 rounded-2xl font-semibold leading-relaxed text-[15px] ${
+        className={`max-w-[80%] whitespace-pre-wrap break-words px-4 py-2.5 rounded-2xl font-semibold leading-relaxed text-[15px] ${
           isUser ? 'bg-brand-blue text-white rounded-br-md' : 'bg-ink/5 text-ink rounded-bl-md'
         }`}
       >

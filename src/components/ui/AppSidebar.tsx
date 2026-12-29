@@ -47,7 +47,7 @@ export default function AppSidebar() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   if (path.startsWith('/admin') || path.startsWith('/record')) return null;
-  const senior = /g11|g10/.test(path) || (user?.grade === 11 && (path.startsWith('/dashboard') || path.startsWith('/profile')));
+  const senior = /g11|g10/.test(path) || user?.grade === 11;
 
   return (
     <>

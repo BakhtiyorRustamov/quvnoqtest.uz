@@ -49,3 +49,19 @@ export async function googleToken(params: Record<string, string>) {
   if (!r.ok) throw Error('Google authorization failed');
   return r.json();
 }
+
+
+// A read-only check for the connected account. Only return safe diagnostics.
+export async function instagramIssue(a: { pageToken: string; igId: string }) {
+  try {
+    const res = await fetch(graph + '/' + a.igId + '/content_publishing_limit', {
+      headers: { Authorization: 'Bearer ' + a.pageToken }, cache: 'no-store', signal: AbortSignal.timeout(8000)
+    });
+    const body = await res.json();
+    if (res.ok && Array.isArray(body.data)) return '';
+    const code = Number(body.error?.code || res.status);
+    if (code === 190) return 'Instagram token expired or invalid (190). Reconnect Instagram.';
+    if (code === 10 || code === 200) return 'Instagram permission denied (' + code + '). Grant instagram_content_publish and reconnect.';
+    return 'Instagram access check failed (Meta ' + code + ').';
+  } catch { return 'Instagram access check timed out.'; }
+}

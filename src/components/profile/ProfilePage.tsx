@@ -131,7 +131,7 @@ export default function ProfilePage() {
       )}
 
       {/* my progress (all of it), recommendations */}
-      <DashboardStats progress={progress} grade={grade} subjects={gradeDef.subjects} name={user?.name ?? null} locale={locale} />
+      {grade !== 11 && <DashboardStats progress={progress} grade={grade} subjects={gradeDef.subjects} name={user?.name ?? null} locale={locale} />}
       {/* top students */}
       <Leaderboard />
       {/* olympiad */}

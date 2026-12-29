@@ -1,4 +1,5 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 type Props = {
@@ -13,6 +14,14 @@ const link = 'font-bold text-blue-800 underline';
 const card = 'my-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4';
 
 export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
+  const router = useRouter();
+  const [renew, setRenew] = useState(false);
+  const pending = jobs.some(j => j.state === 'working' || j.state === 'queued');
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => { if (!document.hidden) router.refresh(); }, 30000);
+    return () => clearInterval(timer);
+  }, [pending, router]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const once = useRef(false);
@@ -86,13 +95,15 @@ export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
       </>}
       </section>
       <section className={card}><h2 className="text-xl font-bold">Instagram · @moviydaftar</h2>
-      {connected('instagram') || <>
+      {connected('instagram')}
+      {connected('instagram') && <button className={link} type="button" onClick={() => setRenew(!renew)}>{renew ? 'Cancel' : 'Reconnect Instagram'}</button>}
+      {(!connected('instagram') || renew) && <>
         <ol className="list-decimal space-y-3 pl-5">
-          <li>In Instagram, open <strong>Edit profile → Facebook → Connect</strong> and select the Moviydaftar Facebook Page. Skip this if already linked.</li>
+          {!renew && <><li>In Instagram, open <strong>Edit profile → Facebook → Connect</strong> and select the Moviydaftar Facebook Page. Skip this if already linked.</li>
           <li>In <a className={link} href="https://developers.facebook.com/apps/" target="_blank" rel="noreferrer">Meta for Developers</a>, choose <strong>Create app</strong>. Enter MoviyDaftar and your contact email.</li>
           <li>On <strong>Use cases</strong>, tap <strong>Content management</strong> or <strong>All</strong>. Select <strong>Manage messaging &amp; content on Instagram</strong> and tap <strong>Next</strong>. On a phone, rotate sideways or swipe left across the list to see the checkbox.</li>
           <li>On <strong>Business</strong>, select the portfolio that manages your Page if you have one. Complete the remaining screens and open the app dashboard.</li>
-          <li>Open <strong>Use cases → Customize → API setup with Facebook Login</strong>. Meta may default to Unified login; this connection uses the Facebook Page flow. Sign in as your personal Facebook account that manages the Page.</li>
+          <li>Open <strong>Use cases → Customize → API setup with Facebook Login</strong>. Meta may default to Unified login; this connection uses the Facebook Page flow. Sign in as your personal Facebook account that manages the Page.</li></>}
           <li>Open <a className={link} href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer">Graph API Explorer</a>, select MoviyDaftar and choose <strong>Get User Access Token</strong>. Add the four permissions below.</li>
         </ol>
         <code className="block break-words rounded-xl bg-slate-100 p-3 text-sm">pages_show_list, pages_read_engagement, instagram_basic, instagram_content_publish</code>
@@ -120,7 +131,14 @@ export default function Connections({ signedIn, accounts, jobs = [] }: Props) {
       </section>
       <section className={card}><h2 className="text-xl font-bold">Recent videos</h2>
         {!jobs.length && <p>No videos queued yet.</p>}
-        {jobs.map(j => <p key={j.created_at} className="border-t pt-2">{j.created_at.slice(0,16).replace('T',' ')} UTC · {j.state} {j.youtube_id && <a className={link} href={'https://youtu.be/'+j.youtube_id}>YouTube</a>} {j.instagram_id && ' · Instagram ✓'} {j.last_error}</p>)}
+        <p className="text-sm">Automatic uploads run in batches of up to three. GitHub checks about every 15 minutes. Rendering and upload take additional time.</p>
+        <a href="https://github.com/BakhtiyorRustamov/quvnoqtest.uz/actions/workflows/social-videos.yml" target="_blank" rel="noreferrer" className={link}>View runs or start a batch on GitHub</a>
+        {jobs.map(j => <div key={j.created_at} className="space-y-1 border-t pt-3 text-sm">
+          <p className="font-bold">{j.created_at.slice(0,16).replace('T',' ')} UTC · {j.state === 'working' ? 'Processing' : j.state === 'review' ? 'Needs attention' : j.state === 'queued' && j.last_error ? 'Retry queued' : j.state}</p>
+          <p>YouTube · {j.youtube_id ? <a target="_blank" rel="noreferrer" className={link} href={'https://studio.youtube.com/video/'+j.youtube_id+'/edit'}>Uploaded · Check visibility in Studio</a> : accounts.some(a => a.platform === 'youtube') ? 'No confirmed upload' : 'Disconnected'}</p>
+          <p>Instagram · {j.instagram_id ? 'Published ✓' : accounts.some(a => a.platform === 'instagram') ? 'No confirmed upload' : 'Disconnected'}</p>
+          {j.last_error && <p className="font-semibold text-orange-800">{j.last_error}</p>}
+        </div>)}
       </section>
     </>}
   </main>;

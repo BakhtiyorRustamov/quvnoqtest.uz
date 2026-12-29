@@ -125,7 +125,7 @@ export const MATH_51: BoardLesson = {
     },
     {
       id: 'p51q2',
-      prompt: 'Malaka toifalari jadvalida 4-toifaning chastotasi 6, tanlanma hajmi 20. Nisbiy chastotasi necha foiz?',
+      prompt: '20 ishchidan 6 nafari 4-toifaga kiradi. Ular barcha ishchilarning necha foizini tashkil etadi?',
       hint: '6 : 20.',
       explanation: '6 : 20 = 0,3 = 30%.',
       widget: { type: 'number_answer', props: { answer: 30, unit: '%' } }
@@ -175,7 +175,7 @@ export const MATH_51: BoardLesson = {
     },
     {
       id: 'p51q7',
-      prompt: 'Mashinalar jadvalida (jami 30 kun) 30–39 oraliqning chastotasi 9. Nisbiy chastotasi?',
+      prompt: '30 kunlik kuzatuvda 9 kun davomida kuniga 30 tadan 39 tagacha mashina oʻtdi. Bu kunlarning nisbiy chastotasini oʻnli kasrda yozing.',
       hint: '9 : 30.',
       explanation: '9 : 30 = 0,3.',
       widget: { type: 'number_answer', props: { answer: 0.3, tolerance: 0.005 } }

@@ -1,3 +1,4 @@
+import { tutorText } from '@/lib/tutorText';
 import { queueSchoolQuestion } from '@/lib/socialVideo';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getStore, isActive, isDisabled } from '@/lib/store';
@@ -70,10 +71,10 @@ export async function POST(req: NextRequest) {
   if (remaining - estIn < MIN_REPLY) {
     return NextResponse.json({ error: 'limit_tokens', usage, limits: AI_LIMITS }, { status: 429 });
   }
-  const maxTokens = Math.max(MIN_REPLY, Math.min(300, remaining - estIn));
+  const maxTokens = Math.max(MIN_REPLY, Math.min(900, remaining - estIn));
 
   try {
-    const { reply, inputTokens, outputTokens } = await callAi({ system, turns, maxTokens });
+    const { reply, inputTokens, outputTokens } = await callAi({ system, turns, maxTokens, tutor: true });
     const used = inputTokens + outputTokens;
     await store.addAiUsage(date, 1, used);
     // NFR-9 observability: token usage log line for cost monitoring
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
     );
     const newUsage = { messages: usage.messages + 1, tokens: usage.tokens + used };
     after(() => queueSchoolQuestion(message, user.locale || 'uz'));
-    return NextResponse.json({ reply, usage: newUsage, limits: AI_LIMITS });
+    return NextResponse.json({ reply: tutorText(reply), usage: newUsage, limits: AI_LIMITS });
   } catch (e) {
     console.error('[ai] call failed', e);
     return NextResponse.json({ error: 'upstream' }, { status: 502 });

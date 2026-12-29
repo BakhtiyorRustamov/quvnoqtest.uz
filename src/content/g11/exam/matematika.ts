@@ -119,13 +119,14 @@ const T_numbers1 = [
     const P = pick([24, 30, 36, 40, 42, 48, 60]);
     const k = R(2, 3);
     const c = R(1, 3);
-    let best = Infinity;
-    for (let a = 1; a <= P; a++) if (P % a === 0) best = Math.min(best, a + k * (P / a) - c);
+    const pairs = Array.from({length: P}, (_, i) => i + 1).filter(a => P % a === 0)
+      .map(a => ({a, b: P / a, value: a + k * (P / a) - c}));
+    const {a, b, value: best} = pairs.reduce((x, y) => x.value <= y.value ? x : y);
     return mc(
       `a va b natural sonlar uchun a · b = ${P} boʻlsa, a + ${k}b − ${c} ifodaning eng kichik qiymatini toping.`,
       num(best),
       near(best).concat([num(P + k - c), num(1 + k * P - c)]),
-      `P = ${P} ning boʻluvchilari juftlarini tekshiramiz: a + ${k}b eng kichik boʻlishi uchun a va ${k}b bir-biriga yaqin boʻlishi kerak. Eng kichik qiymat ${best}.`
+      `a oʻrniga ${P} ning har bir boʻluvchisini qoʻyib, b = ${P} : a ni topamiz. a + ${k}b − ${c} ning qiymatlari: ${pairs.map(p => p.value).join(", ")}. Eng kichigi a = ${a}, b = ${b} boʻlganda chiqadi: ${a} + ${k} · ${b} − ${c} = ${best}.`
     );
   },
   () => {

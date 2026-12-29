@@ -316,15 +316,7 @@ export default function DashboardStats({
 
   return (
     <section className="mx-auto mt-12 max-w-4xl px-3">
-      <h2 className="mb-4 text-2xl font-black text-ink sm:text-3xl">{t('title')}</h2>
-
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Panel title={t('gradeLessons')}>
-            <Ring percent={percent} learned={totalLearned} total={totalTopics} caption={t('lessons')} />
-          </Panel>
-        </div>
-
         <Panel title={t('week')}>{hasAny ? <WeekBars data={week} dayLabels={dayLabels} /> : <Empty label={t('empty')} />}</Panel>
         <Panel title={t('year')}>{hasAny ? <YearTrend data={year} monthLabels={monthLabels} /> : <Empty label={t('empty')} />}</Panel>
 

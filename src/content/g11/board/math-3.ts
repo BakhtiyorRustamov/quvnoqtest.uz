@@ -133,9 +133,13 @@ export const MATH_3: BoardLesson = {
   questions: [
     {
       id: 'm3q1',
-      prompt: "Jadvalga qarang. x: 1,9 → 1,99 → 1,999 boʻlganda f(x): 4,8 → 4,98 → 4,998. x: 2,1 → 2,01 boʻlganda f(x): 5,2 → 5,02. x → 2 da f(x) qaysi songa yaqinlashadi?",
-      hint: "Ikkala tomondagi qiymatlar qaysi son atrofida toʻplanmoqda?",
-      explanation: "Chapdan ham, oʻngdan ham qiymatlar 5 ga yaqinlashadi: lim (x→2) f(x) = 5.",
+      prompt: "x soni 2 ga ikki tomondan yaqinlashganda f(x) qaysi songa yaqinlashadi?",
+      table: {
+        headers: ['x < 2', 'f(x), chapdan', 'x > 2', 'f(x), oʻngdan'],
+        rows: [['1,9', '4,8', '2,1', '5,2'], ['1,99', '4,98', '2,01', '5,02'], ['1,999', '4,998', '2,001', '5,002']]
+      },
+      hint: "Oxirgi qatordagi 4,998 va 5,002 orasida qaysi butun son bor?",
+      explanation: "Chap tomonda f(x) 4,998 gacha oshdi, oʻng tomonda esa 5,002 gacha kamaydi. Ikkala qiymat ham 5 dan atigi 0,002 ga farq qiladi. Demak, jadvalga koʻra limit 5.",
       widget: { type: 'number_answer', props: { answer: 5 } }
     },
     {
@@ -240,9 +244,9 @@ export const MATH_3: BoardLesson = {
     },
     {
       id: 'm3q10',
-      prompt: "Jadval yordamida limitni topish tartibini toʻgʻri tartibda bosing.",
+      prompt: "Limitni jadval yordamida baholash bosqichlarini ketma-ket joylashtiring. Avval chap tomondan boshlang.",
       hint: "Avval x qiymatlarini tanlaymiz, keyin hisoblaymiz.",
-      explanation: "Chapdan va oʻngdan yaqin x lar → har biri uchun f(x) → qiymatlar intilayotgan sonni aniqlash.",
+      explanation: "Avval a dan kichik, keyin a dan katta yaqin qiymatlarni tanlaymiz. Har biri uchun f(x) ni hisoblab, ikkala tomonda bir xil songa yaqinlashishini tekshiramiz.",
       widget: {
         type: 'step_order',
         props: {

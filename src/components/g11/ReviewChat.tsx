@@ -44,7 +44,7 @@ const S: Record<string, Record<string, string>> = {
  * tutor endpoint (same limits as the main AI page); every message carries the
  * question, the options, the student's answer and the explanation as context.
  */
-export default function ReviewChat({ context, locale }: { context: string; locale: string }) {
+export default function ReviewChat({ context, locale, active }: { context: string; locale: string; active: boolean }) {
   const t = S[locale] ?? S.uz;
   const { ensureUser } = useUser();
   const tb = BOARD_TEXT[locale] ?? BOARD_TEXT.uz;
@@ -69,7 +69,7 @@ export default function ReviewChat({ context, locale }: { context: string; local
     setVoice(false);
     setMsgs((m) => [...m, { role: 'user', content: text }]);
     setBusy(true);
-    const message = `${context.slice(0, 700)}\n\nOʻquvchining savoli: ${text}`.slice(0, 1000);
+    const message = `${context.slice(0, 720)}\n\nHozirgi savol yoki oxirgi savolga javob: ${text}`.slice(0, 1000);
     let res = await api<{ reply?: string; error?: string }>('/api/ai', { method: 'POST', json: { message, history, voice: spoken } });
     if (res.status === 401) {
       await ensureUser(11);
@@ -130,7 +130,7 @@ export default function ReviewChat({ context, locale }: { context: string; local
         {msgs.map((m, i) =>
           m.role === 'board' ? (
             <div key={m.id} className="py-1">
-              <BoardMessage msg={m} locale={locale} onDone={() => boardDone(m.id)} />
+              <BoardMessage active={active} msg={m} locale={locale} onDone={() => boardDone(m.id)} />
             </div>
           ) : (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -197,7 +197,7 @@ export default function ReviewChat({ context, locale }: { context: string; local
             type="button"
             onClick={explain}
             disabled={busy || boardBusy || !input.trim()}
-            className="rounded-full border-2 border-brand-orange/50 bg-white px-3.5 py-1.5 text-sm font-black text-brand-orange disabled:opacity-40"
+            className="rounded-full border-2 border-[#c2410c] bg-[#c2410c] px-3.5 py-1.5 text-sm font-black text-white disabled:opacity-40"
           >
             {tb.detailed}
           </button>

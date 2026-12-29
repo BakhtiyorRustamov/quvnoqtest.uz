@@ -1,5 +1,5 @@
 import { sbAdmin } from '@/lib/supabaseAdmin';
-import { account, activeAccounts, googleToken, graph } from '@/lib/socialAccounts';
+import { account, activeAccounts, googleToken, graph, instagramIssue } from '@/lib/socialAccounts';
 import { isVideoWorker } from '@/lib/socialIdentity';
 
 export const maxDuration = 60;
@@ -20,11 +20,23 @@ export async function POST(req: Request) {
       }
       const { data, error } = await db.rpc('claim_social_video');
       if (error) throw error;
-      return json({ job: data?.[0], platforms, storage: process.env.NEXT_PUBLIC_SUPABASE_URL });
+      const claimed = data?.[0];
+      if (claimed?.youtube_id && !claimed.instagram_id && platforms.includes('instagram')) {
+        const a = await account('instagram');
+        const issue = 'pageToken' in a ? await instagramIssue(a) : '';
+        if (issue.startsWith('Instagram token') || issue.startsWith('Instagram permission')) {
+          const { error: stopError } = await db.from('social_videos')
+            .update({state:'review', lease:null, last_error:issue})
+            .eq('id',claimed.id).eq('lease',claimed.lease).is('pending',null);
+          if (stopError) throw stopError;
+          return json({ job:null });
+        }
+      }
+      return json({ job: claimed, platforms, storage: process.env.NEXT_PUBLIC_SUPABASE_URL });
     }
     if (!id || !lease) return json({}, 400);
     const current = () => db.from('social_videos');
-    const { data: job } = await current().select('pending,attempts,youtube_id,instagram_id').eq('id',id).eq('lease',lease).eq('state','working').single();
+    const { data: job } = await current().select('pending,attempts,youtube_id,instagram_id,last_error').eq('id',id).eq('lease',lease).eq('state','working').single();
     if (!job) return json({}, 409);
     const object = id + '-' + lease + '.mp4';
     const patch = async (fields: Record<string, unknown>) => {
@@ -35,7 +47,7 @@ export async function POST(req: Request) {
     };
     if (action === 'failed') {
       await patch({ state: job.pending || job.attempts >= 3 ? 'review' : 'queued', lease: null,
-        last_error: job.pending ? 'Check ' + job.pending + ' for an unconfirmed upload' : String(reason).slice(0,100),
+        last_error: job.pending ? 'Check ' + job.pending + ' for an unconfirmed upload' : reason === 'Instagram account or token failed' && job.last_error?.startsWith('Instagram reel failed (Meta ') ? job.last_error : String(reason).slice(0,100),
         available_at: new Date(Date.now()+600000*job.attempts).toISOString() });
     } else if (action === 'uploaded' && job.pending === 'youtube' && typeof result === 'string' && /^[\w-]{6,32}$/.test(result)) {
       await patch({ youtube_id: result, pending: null });
@@ -67,7 +79,18 @@ export async function POST(req: Request) {
       const call = async (path: string, params?: Record<string,string>) => {
         const res = await fetch(graph+'/'+path, { headers:{ Authorization:'Bearer '+a.pageToken }, cache:'no-store',
           ...(params && { method:'POST',body:new URLSearchParams(params) }) });
-        if (!res.ok) throw Error();
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          const code = Number(body.error?.code || res.status);
+          const sub = Number(body.error?.error_subcode || 0);
+          const detail = code === 190 ? 'Reconnect Instagram' : code === 10 || code === 200 ? 'Check publishing permission' : 'Check Reel settings';
+          const diagnostic = 'Instagram ' + action + ' failed (Meta ' + code + (sub ? '/' + sub : '') + '). ' + detail;
+          if (action === 'reel') {
+            await patch({ last_error: diagnostic });
+          }
+          console.error('[social-video]', diagnostic);
+          throw Error();
+        }
         return res.json();
       };
       if (action === 'reel') {

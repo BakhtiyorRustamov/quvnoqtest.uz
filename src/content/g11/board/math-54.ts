@@ -152,9 +152,9 @@ export const MATH_54: BoardLesson = {
     },
     {
       id: 'p54q4',
-      prompt: 'Granata uloqtirish jadvalida 20 yoshli sportchi 50 m, 10 yoshli sportchi 15 m uloqtirdi. Ular orasidagi farq necha metr?',
+      prompt: 'Ikki sportchi toʻpni mos ravishda 50 m va 15 m masofaga uloqtirdi. Natijalar orasidagi farq necha metr?',
       hint: '50 − 15.',
-      explanation: '35 m. Bu katta farq yosh bilan musbat bogʻlanishni tasdiqlaydi.',
+      explanation: '50 − 15 = 35 m. Birinchi sportchi toʻpni 35 m uzoqroqqa uloqtirdi.',
       widget: { type: 'number_answer', props: { answer: 35, unit: 'm' } }
     },
     {

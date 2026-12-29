@@ -139,7 +139,7 @@ const COLOR = '#f59e0b';
  * student taps the reply button, and at the end the parts are
  * shown together as one picture. `onDone` fires once, at the first finish.
  */
-export function BoardExplainer({ lesson, locale, onDone }: { lesson: AiBoardLesson; locale: string; onDone?: () => void }) {
+export function BoardExplainer({ lesson, locale, onDone, active = true }: { active?: boolean; lesson: AiBoardLesson; locale: string; onDone?: () => void }) {
   const t = BOARD_TEXT[locale] ?? BOARD_TEXT.uz;
   const { play, muted } = useSound();
   const [step, setStep] = useState(0);
@@ -177,7 +177,7 @@ export function BoardExplainer({ lesson, locale, onDone }: { lesson: AiBoardLess
 
   useEffect(() => {
     audioEl.current?.pause();
-    if (muted || done) return;
+    if (!active || muted || done) return;
     let live = true;
     voiceFor(step).then((url) => {
       if (!live || !url) return;
@@ -191,7 +191,7 @@ export function BoardExplainer({ lesson, locale, onDone }: { lesson: AiBoardLess
       audioEl.current?.pause();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, runId, muted, done]);
+  }, [step, runId, muted, done, active]);
 
   function show(i: number, prev: number = step) {
     setFromStep(prev);
@@ -283,8 +283,8 @@ export function BoardLoading({ locale }: { locale: string }) {
 }
 
 /** The board entry as it appears inside a chat. */
-export function BoardMessage({ msg, locale, onDone }: { msg: Extract<ChatMsg, { role: 'board' }>; locale: string; onDone?: () => void }) {
+export function BoardMessage({ msg, locale, onDone, active = true }: { active?: boolean; msg: Extract<ChatMsg, { role: 'board' }>; locale: string; onDone?: () => void }) {
   if (msg.state === 'loading') return <BoardLoading locale={locale} />;
   if (msg.state === 'error' || !msg.lesson) return <p className="rounded-2xl bg-error/10 px-3 py-2 text-sm font-bold text-error">{msg.error}</p>;
-  return <BoardExplainer lesson={msg.lesson} locale={locale} onDone={onDone} />;
+  return <BoardExplainer active={active} lesson={msg.lesson} locale={locale} onDone={onDone} />;
 }

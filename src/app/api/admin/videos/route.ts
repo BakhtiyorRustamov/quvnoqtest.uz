@@ -3,7 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { isAdmin, ADMIN_COOKIE } from '@/lib/admin';
 import { sbAdmin } from '@/lib/supabaseAdmin';
 import { findInstagramAccount } from '@/lib/instagramConnection';
-import { graph, googleToken, origin, redirectUri, saveAccount, open, seal } from '@/lib/socialAccounts';
+import { instagramIssue, graph, googleToken, origin, redirectUri, saveAccount, open, seal } from '@/lib/socialAccounts';
 
 const error = (message: string) => NextResponse.json({ error: message }, { status: 400 });
 const cookie = 'md_google_pending';
@@ -52,7 +52,13 @@ export async function POST(req: NextRequest) {
       if (!token || /\s/.test(token)) return error('Paste the complete Meta User Access Token, not a password.');
       const connection = await findInstagramAccount(graph, token);
       if ('error' in connection) return error(connection.error);
+      const issue = await instagramIssue(connection);
+      if (issue.startsWith('Instagram token') || issue.startsWith('Instagram permission')) return error(issue);
       await saveAccount('instagram', '@moviydaftar', connection);
+      // A confirmed YouTube upload must never be repeated on Instagram reconnection.
+      if (!issue) await sbAdmin().from('social_videos').update({ state:'queued', attempts:0, last_error:null, available_at:new Date().toISOString() })
+        .eq('state','review').is('pending',null).is('instagram_id',null).not('youtube_id','is',null)
+        .or('last_error.like.Instagram token*,last_error.like.Instagram permission*,last_error.like.Instagram account or token*,last_error.like.Instagram reel failed*');
     } else return error('Unknown request.');
     return NextResponse.json({ ok: true });
   } catch {

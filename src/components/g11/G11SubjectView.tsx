@@ -30,7 +30,7 @@ const HISTORY: Record<string, string> = { uz: 'Oldingi test tahlillari', ru: 'П
  *  content are links; the rest are title-only placeholders (not clickable yet). */
 /** note under the start button: every attempt is a freshly generated variant */
 const REGEN: Record<string, string> = {
-  uz: 'Har safar yangi variant tuziladi',
+  uz: 'Milliy Sertifikat uchun tayyorlov (mock) testlari. Har safar yangi variant tuziladi.',
   ru: 'Каждый раз составляется новый вариант',
   en: 'A new variant is generated every time',
   kaa: 'Hár ret jańa variant dúziledi'
