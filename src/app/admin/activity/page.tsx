@@ -12,6 +12,9 @@ export default async function Activity(){
     db.from('quiz_attempts').select('user_id,topic_key,score,created_at').gte('created_at',since).order('created_at',{ascending:false}).limit(1000),
     db.from('progress').select('user_id,topic_key,completed_at').gte('completed_at',since).order('completed_at',{ascending:false}).limit(1000)
   ]);
+  const {data:counts}=await db.from('learning_counts').select('day,event,hits').gte('day',since.slice(0,10)).order('day',{ascending:false});
+  const totals=new Map<string,number>();
+  for(const x of counts||[])totals.set(x.event,(totals.get(x.event)||0)+Number(x.hits));
   const events=[
     ...(usage.data||[]).map(x=>({id:x.user_id,time:x.created_at,text:['lesson','test','quiz'].includes(x.kind)?x.kind+' · '+x.item_key:x.kind})),
     ...(tests.data||[]).map(x=>({id:x.user_id,time:x.created_at,text:'Quiz · '+x.topic_key+' · score '+x.score})),
@@ -21,6 +24,11 @@ export default async function Activity(){
   const stamp=(s:string)=>new Date(s).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'});
   return <main className="mx-auto max-w-3xl space-y-4 p-6 text-slate-800">
     <a href="/admin">← Admin</a><h1 className="text-2xl font-black">Learning activity · 30 days</h1>
+    <section className="card space-y-2 p-4"><h2 className="font-bold">Visits and goals · including guests</h2>
+      <p className="text-sm">Once per tab session per event. Optional goals come from /mashq. Counts are estimates, not unique people.</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{Array.from(totals).map(([k,v])=><div className="rounded-xl bg-sky-50 p-3" key={k}>{k}<strong className="block text-xl">{v}</strong></div>)}</div>
+      <details><summary>Daily breakdown</summary>{counts?.map(x=><p key={x.day+x.event}>{x.day} · {x.event} · {x.hits}</p>)}</details>
+    </section>
     <p>{rows.filter(r=>r.history.length).length} active accounts · {rows.filter(r=>r.created_at>=since).length} new accounts</p>
     <p className="text-sm">Tashkent time. Latest 500 accounts and 1,000 records per source. Lesson access counts once per day. It does not measure watch time.</p>
     {[people,usage,tests,progress].some(r=>r.error) && <p role="alert">Some records could not be loaded.</p>}

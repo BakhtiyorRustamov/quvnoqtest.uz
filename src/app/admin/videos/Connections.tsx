@@ -66,7 +66,9 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
     {!signedIn ? !busy && <a className={link} href="/admin/login">Sign in to admin, then choose Videos</a> : <>
       <p>New lessons and rewritten questions wait for your approval before public posting. Disconnect to stop future uploads. A job already in progress may finish.</p>
       <section className={card}><h2 className="text-xl font-bold">YouTube · @moviydaftaruz</h2>
-      {accounts.some(a=>a.platform==='youtube') && <button className={link} onClick={()=>setGoogle(!google)}>Reconnect YouTube</button>}
+      {Object.values(visibility).includes('Reconnect YouTube') && <p role="alert" className="font-bold text-red-700">Google authorization expired or was revoked. Reconnect YouTube before uploading.</p>}
+      {accounts.some(a=>a.platform==='youtube') && <button className={link} disabled={busy} onClick={()=>send({action:'renewGoogle'})}>Reconnect YouTube</button>}
+      {accounts.some(a=>a.platform==='youtube') && <button className={link} onClick={()=>setGoogle(!google)}>Change OAuth client</button>}
       {!google && connected('youtube') || <>
         <ol className="list-decimal space-y-3 pl-5">
           <li>Enable <a className={link} target="_blank" rel="noreferrer" href={'https://console.cloud.google.com/apis/library/youtube.googleapis.com'+project}>YouTube Data API v3</a>.</li>
@@ -85,20 +87,16 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
           try {
             const file = form.get('json') as File;
             const { web } = JSON.parse(await file.text());
-            await send({ action: 'google', web, kids: form.get('kids') === 'yes' });
+            await send({ action: 'google', web });
           } catch { setMessage('Select the original JSON file downloaded from Google.'); }
         }}>
           <input type="file" className="block w-full" name="json" accept=".json" required />
-          <label className="block">Are these videos made for kids?
-            <select className="mt-1 block w-full rounded-lg border p-2" name="kids" required defaultValue="">
-              <option value="" disabled>Choose the audience for all uploads</option><option value="yes">Yes</option><option value="no">No</option>
-            </select>
-          </label>
           <button disabled={busy} className={button}>Connect YouTube</button>
         </form>
       </>}
       </section>
       <section className={card}><h2 className="text-xl font-bold">Instagram · @moviydaftar</h2>
+      <details open={!!instagramWarning}><summary className="cursor-pointer font-bold">{connected('instagram') ? "Account settings" : "Paused · set up Instagram"}</summary>
       {connected('instagram')}
       {instagramWarning && <p className="font-bold text-orange-800">{instagramWarning}</p>}
       {connected('instagram') && <button className={link} type="button" onClick={() => setRenew(!renew)}>{renew ? 'Cancel' : 'Reconnect Instagram'}</button>}
@@ -133,7 +131,7 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
           <button className={button} disabled={busy}>Connect Instagram</button>
         </form>
       </>}
-      </section>
+      </details></section>
       <section className={card}><h2 className="text-xl font-bold">Recent videos</h2>
         <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send({action:'lesson',slug:f.get('slug'),n:f.get('n')})}}>
           <input aria-label="Subject slug" name="slug" defaultValue="matematika" required className="w-36 rounded border p-2"/>

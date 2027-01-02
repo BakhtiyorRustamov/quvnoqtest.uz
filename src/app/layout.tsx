@@ -1,3 +1,4 @@
+import LearningCount from '@/components/LearningCount';
 import AppSidebar from '@/components/ui/AppSidebar';
 import type { Metadata, Viewport } from 'next';
 import { getLocale, getMessages } from 'next-intl/server';
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NextIntlClientProvider locale={locale} messages={messages}>
           <UserProvider>
             <SoundProvider>
+              <LearningCount />
               <TelegramBridge />
               <NoticeBanner />
               {children}

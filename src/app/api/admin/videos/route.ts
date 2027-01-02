@@ -3,7 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { isAdmin, ADMIN_COOKIE } from '@/lib/admin';
 import { sbAdmin } from '@/lib/supabaseAdmin';
 import { findInstagramAccount } from '@/lib/instagramConnection';
-import { instagramIssue, graph, googleToken, origin, redirectUri, saveAccount, open, seal } from '@/lib/socialAccounts';
+import { account, instagramIssue, graph, googleToken, origin, redirectUri, saveAccount, open, seal } from '@/lib/socialAccounts';
 
 const error = (message: string) => NextResponse.json({ error: message }, { status: 400 });
 import { makeAiBoard } from '@/lib/aiBoard';
@@ -52,12 +52,18 @@ export async function POST(req: NextRequest) {
     if (b.action === 'disconnect' && ['youtube','instagram'].includes(b.platform)) {
       const { error: err } = await sbAdmin().from('social_connections').delete().eq('platform', b.platform);
       if (err) throw err;
-    } else if (b.action === 'google') {
+    } else if (b.action === 'google' || b.action === 'renewGoogle') {
+      if(b.action==='renewGoogle'){
+        const saved=await account('youtube');
+        if(!('refresh_token' in saved))return error('Connect YouTube first.');
+        b.web={client_id:saved.client_id,client_secret:saved.client_secret,redirect_uris:[redirectUri]};
+      }
+      // Legacy client default is unused. Each approved video carries its own audience.
       const { client_id, client_secret, redirect_uris } = b.web || {};
       if (typeof client_id !== 'string' || !client_id.endsWith('.apps.googleusercontent.com') ||
           typeof client_secret !== 'string' || !client_secret || !redirect_uris?.includes(redirectUri))
         return error('Download the Web application JSON with the exact redirect address shown here.');
-      if (typeof b.kids !== 'boolean') return error('Choose the audience first.');
+
       const state = randomBytes(32).toString('hex');
       const verifier = randomBytes(48).toString('base64url');
       const params = new URLSearchParams({ client_id, redirect_uri: redirectUri, state, response_type: 'code',
@@ -65,7 +71,7 @@ export async function POST(req: NextRequest) {
         access_type: 'offline', prompt: 'consent select_account', code_challenge_method: 'S256',
         code_challenge: createHash('sha256').update(verifier).digest('base64url') });
       const res = NextResponse.json({ url: 'https://accounts.google.com/o/oauth2/v2/auth?' + params });
-      res.cookies.set(cookie, seal('pending', { session, state, verifier, client_id, client_secret, kids: b.kids, expires: Date.now()+900000 }),
+      res.cookies.set(cookie, seal('pending', { session, state, verifier, client_id, client_secret, kids: true, expires: Date.now()+900000 }),
         { secure: true, httpOnly: true, sameSite: 'lax', path: '/api/admin/videos', maxAge: 900 });
       return res;
     } else if (b.action === 'callback') {

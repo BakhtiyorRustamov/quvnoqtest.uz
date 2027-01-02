@@ -31,6 +31,7 @@ export default function Mistakes({account,locale}:{account:string;locale:string}
       {c.practice && <G11Practice questions={[c.practice]} color="#0284c7" locale={locale} lang={c.lang} review={mark}/>}
       {q && <form className="card space-y-3 p-5" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);mark(q?.parts ? q.parts.every((p,i)=>partCorrect(String(f.get(String(i))),p.answer)):Number(f.get('choice'))===q.answerIndex)}}>
         <h3 className="font-black">{pick(q.prompt,locale)}</h3>
+        {q.figure && <img alt="Masala chizmasi" className="mx-auto max-w-full" src={'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(q.figure)}/>}
         {q.parts?q.parts.map((p,i)=><label className="block" key={i}>{pick(p.prompt,locale)}<input required disabled={result!==null} className="block rounded border p-2" name={String(i)}/></label>):q.choices.map((a,i)=><label key={i} className="block"><input type="radio" disabled={result!==null} required name="choice" value={i}/> {pick(a,locale)}</label>)}
         {result===null?<button className="rounded-full bg-sky-700 px-5 py-2 font-bold text-white">Tekshirish</button>:<p>{result?'To‘g‘ri!':'Yana bir bor urinib ko‘ring.'} {pick(q.explanation,locale)}</p>}
       </form>}

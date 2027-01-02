@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { WIDGETS } from '@/components/learning/registry';
+import { count } from '../LearningCount';
 import { remember } from '@/lib/mistakes';
 import { useUser } from '@/components/providers/UserProvider';
 import { useSound } from '@/components/providers/SoundProvider';
@@ -35,11 +36,13 @@ export default function G11Practice({ questions, color, locale, lang, review }: 
     if (k > 0 && k < questions.length) setI(k);
   }, [questions.length]);
 
+  useEffect(()=>{if(!review)count('Practice opened');},[review]);
   const q = questions[i];
   const Widget = q ? WIDGETS[q.widget.type] : undefined;
   const score = first.filter(Boolean).length;
 
   function onAttempt(ok: boolean) {
+    if(!review)count('First answer');
     if (attempt.current === null) attempt.current = ok;
     if (!ok) {
       play('wrong');
@@ -48,6 +51,7 @@ export default function G11Practice({ questions, color, locale, lang, review }: 
   }
   function onCorrect() {
     if (solved) return;
+    if(!review)count('First answer');
     const ok = attempt.current ?? true;
     setFirst((f) => f.map((v, k) => (k === i ? ok : v)));
     review?.(ok);

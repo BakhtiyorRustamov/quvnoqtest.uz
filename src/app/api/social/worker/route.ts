@@ -27,6 +27,16 @@ export async function POST(req: Request) {
       if (action === 'ready') {
         const { data, error } = await db.from('social_videos').select('id').in('state',['queued','working']).lte('available_at',new Date().toISOString()).limit(1);
         if (error) throw error;
+        if(data.length && platforms.includes('youtube')){
+          const a=await account('youtube');
+          if(!('refresh_token' in a))return json({},502);
+          try{
+            await googleToken({client_id:a.client_id,client_secret:a.client_secret,refresh_token:a.refresh_token,grant_type:'refresh_token'});
+          }catch{
+            console.warn('[publishing-check] YouTube authorization unavailable before rendering');
+            return json({ready:false},503);
+          }
+        }
         return json({ ready: !!data.length });
       }
       for (let i = 0; i < 3; i++) {
