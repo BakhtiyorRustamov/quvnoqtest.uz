@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Mistakes from './Mistakes';
+import ScratchNotebook from '../g11/ScratchNotebook';
+import QuestionSketchpad from '../g11/QuestionSketchpad';
 import { Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -18,6 +21,8 @@ const LIMITS = { messages: 100, tokens: 100000 };
 
 /** AI tutor chat (SRS §6.9): usage display, pre-send limit gating UI, friendly errors. */
 export default function AiChat({ accountId }: { accountId: string }) {
+  const [tab,setTab]=useState(0);
+  const paper=useRef<HTMLDivElement>(null);
   const t = useTranslations('ai');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -179,6 +184,15 @@ export default function AiChat({ accountId }: { accountId: string }) {
   return (
     <main className="min-h-screen flex flex-col">
       <BackBar />
+      <nav className="mx-auto my-3 flex max-w-full flex-wrap justify-center gap-1 rounded-3xl bg-slate-100 p-1">
+        {(locale==='ru'?['Чат','Рисование','Ошибки']:locale==='en'?['AI chat','Drawing','Mistakes']:['SI suhbat','Chizmalar','Xatolar']).map((label,i)=>
+          <button key={i} aria-pressed={tab===i} onClick={()=>setTab(i)} className={'rounded-full px-4 py-2 text-sm font-black '+(tab===i?'bg-sky-700 text-white shadow':'text-slate-700')}>{label}</button>)}
+      </nav>
+      {tab===1 && <div ref={paper} className="relative mx-auto w-full max-w-2xl px-3 pb-24">
+        <ScratchNotebook/><QuestionSketchpad containerRef={paper} pageKey={'notebook:'+accountId} locale={locale}/>
+      </div>}
+      {tab===2 && <Mistakes account={accountId} locale={locale}/>}
+      <div style={{display:tab===0?'contents':'none'}}>
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-3 lg:flex-row lg:gap-6">
         <button className="mt-2 self-start rounded-full bg-sky-100 px-4 py-2 font-bold text-sky-900 lg:hidden" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>☰ {copy[0]}</button>
         <aside className={`card mt-3 max-h-[56vh] overflow-y-auto p-3 lg:sticky lg:top-4 lg:block lg:max-h-[85vh] lg:w-64 lg:shrink-0 lg:self-start ${drawer ? 'block' : 'hidden'}`}>
@@ -349,6 +363,7 @@ export default function AiChat({ accountId }: { accountId: string }) {
             </button>
           </div>
         )}
+      </div>
       </div>
       </div>
     </main>

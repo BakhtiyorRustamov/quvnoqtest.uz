@@ -9,8 +9,6 @@ import { pick } from '@/lib/i18n-config';
 import { api } from '@/lib/client';
 import type { ProgressRow } from '@/lib/store/types';
 import BackBar from '@/components/ui/BackBar';
-import ScratchNotebook from '@/components/g11/ScratchNotebook';
-import QuestionSketchpad from '@/components/g11/QuestionSketchpad';
 import MoviyDaftarLogo from '@/components/brand/MoviyDaftarLogo';
 import { G11_SUBJECTS, g11ReviewsHref } from '@/content/g11/subjects';
 import ContactButton from '@/components/ui/ContactButton';
@@ -143,13 +141,7 @@ export default function ProfilePage() {
           {pick({ uz: 'Ota-onalar sahifasi', ru: 'Страница для родителей', en: 'Parents’ page' }, locale)}
         </Link>
       </div>
-      {/* MoviyDaftar notebook: notes + the pen works on the whole page */}
-      <section className="mx-auto mt-10 max-w-md px-4">
-        <p className="mt-3 text-center text-sm font-bold text-ink/60">{pick({ uz: 'Shaxsiy daftaringiz: eslatmalar yozing, qalam bilan sahifaning istalgan joyiga chizing.', ru: 'Ваша тетрадь: пишите заметки и рисуйте ручкой в любом месте страницы.', en: 'Your notebook: write notes and draw with the pen anywhere on the page.' }, locale)}</p>
-        <ScratchNotebook />
-      </section>
-      <QuestionSketchpad containerRef={pageRef} pageKey="profile" locale={locale} />
-
+      <Link className="mx-auto mt-8 block text-center font-bold text-sky-700" href="/ai">MoviyDaftar →</Link>
       {/* support contact */}
       <div className="mx-auto mt-4 flex max-w-4xl justify-center px-3">
         <ContactButton />

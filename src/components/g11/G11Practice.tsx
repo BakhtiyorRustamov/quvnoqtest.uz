@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { WIDGETS } from '@/components/learning/registry';
+import { remember } from '@/lib/mistakes';
+import { useUser } from '@/components/providers/UserProvider';
 import { useSound } from '@/components/providers/SoundProvider';
 import { hapticNotify, hapticSelect } from '@/lib/tg';
 import { burstConfetti } from '@/lib/confetti';
@@ -13,7 +15,8 @@ import { lessonUi } from '@/content/g11/lessonUi';
  * attempt decides the score (gentle retry: the student keeps going until the
  * widget is solved), then the explanation shows and "Keyingi" moves on.
  */
-export default function G11Practice({ questions, color, locale, lang }: { questions: PracticeQuestion[]; color: string; locale: string; /** language of a Russian / English lesson: its widgets and buttons speak it */ lang?: 'uz' | 'ru' | 'en' | 'kaa' }) {
+export default function G11Practice({ questions, color, locale, lang, review }: { review?:(ok:boolean)=>void; questions: PracticeQuestion[]; color: string; locale: string; /** language of a Russian / English lesson: its widgets and buttons speak it */ lang?: 'uz' | 'ru' | 'en' | 'kaa' }) {
+  const {user}=useUser();
   const { play } = useSound();
   const ui = lessonUi(lang);
   const wLang = lang && lang !== 'uz' ? lang : locale;
@@ -38,12 +41,16 @@ export default function G11Practice({ questions, color, locale, lang }: { questi
 
   function onAttempt(ok: boolean) {
     if (attempt.current === null) attempt.current = ok;
-    if (!ok) play('wrong');
+    if (!ok) {
+      play('wrong');
+      if(!review && user?.publicId) remember(user.publicId,[{id:location.pathname+':'+q.id,practice:q,lang}]);
+    }
   }
   function onCorrect() {
     if (solved) return;
     const ok = attempt.current ?? true;
     setFirst((f) => f.map((v, k) => (k === i ? ok : v)));
+    review?.(ok);
     setSolved(true);
     play('correct');
     hapticNotify(ok ? 'success' : 'warning');

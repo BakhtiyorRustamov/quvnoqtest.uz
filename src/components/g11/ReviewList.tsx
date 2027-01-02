@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { pick } from '@/lib/i18n-config';
 import { partCorrect, questionPoints, type G11Answer, type G11Question } from '@/content/g11/diagnostic';
 import { getG11Lesson, g11LessonHref, g11LessonLabel } from '@/content/g11/lessons';
+import { remember } from '@/lib/mistakes';
+import { useUser } from '@/components/providers/UserProvider';
 import { useSound } from '@/components/providers/SoundProvider';
 import ReviewChat from './ReviewChat';
 
@@ -57,6 +59,16 @@ export default function ReviewList({
   revealDelay?: number;
 }) {
   const t = S[locale] ?? S.uz;
+  const {user}=useUser();
+  useEffect(()=>{
+    if(!user?.publicId)return;
+    remember(user.publicId,questions.flatMap((q,i)=>{
+      const answer=answers[i];
+      if(q.essay || answer==null)return [];
+      const points=questionPoints(q,answer);
+      return points.got<points.max?[{id:slug+':'+q.id,exam:q}]:[];
+    }));
+  },[user?.publicId,questions,answers,slug]);
   const [open, setOpen] = useState<number | null>(null);
   const { play } = useSound();
   return (

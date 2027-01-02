@@ -65,6 +65,11 @@ export default function QuestionSketchpad({
     let list = pages.current.get(keyRef.current);
     if (!list) {
       list = [];
+      const k=String(keyRef.current);
+      if(k.startsWith('notebook:'))try{
+        const stored=JSON.parse(localStorage.getItem(k)||'[]');
+        if(Array.isArray(stored))list=stored;
+      }catch{}
       pages.current.set(keyRef.current, list);
     }
     return list;
@@ -175,11 +180,17 @@ export default function QuestionSketchpad({
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  function persist(){
+    const k=String(keyRef.current);
+    if(k.startsWith('notebook:'))try{localStorage.setItem(k,JSON.stringify(strokes()));}catch{}
+  }
+
   function erase(p: Pt) {
     const list = strokes();
     const keep = list.filter((s) => !hits(s, p));
     if (keep.length !== list.length) {
       pages.current.set(keyRef.current, keep);
+      persist();
       redraw();
     }
   }
@@ -187,6 +198,7 @@ export default function QuestionSketchpad({
   function finishStroke() {
     if (current.current) {
       strokes().push(current.current);
+      persist();
       current.current = null;
       redraw();
     }
