@@ -7,7 +7,7 @@ type Props = {
   instagramWarning?: string;
   signedIn: boolean;
   accounts: { platform: string; label: string }[];
-  jobs?: { state: string; created_at: string; youtube_id: string | null; instagram_id: string | null; last_error: string | null }[];
+  jobs?: { id:string; question:string; steps?: {say:string}[]; state: string; created_at: string; youtube_id: string | null; instagram_id: string | null; last_error: string | null }[];
 };
 const project = '?project=gen-lang-client-0677504679';
 const address = 'https://www.moviydaftar.uz/admin/videos';
@@ -17,6 +17,7 @@ const card = 'my-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sp
 
 export default function Connections({ signedIn, accounts, jobs = [], visibility = {}, instagramWarning }: Props) {
   const router = useRouter();
+  const [google,setGoogle]=useState(false);
   const [renew, setRenew] = useState(false);
   const pending = jobs.some(j => j.state === 'working' || j.state === 'queued');
   useEffect(() => {
@@ -63,9 +64,10 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
     <h1 className="mt-5 text-3xl font-black">MoviyDaftar videos</h1>
     <p role="status" className="mt-3 font-bold text-orange-800">{busy ? 'Connecting…' : message}</p>
     {!signedIn ? !busy && <a className={link} href="/admin/login">Sign in to admin, then choose Videos</a> : <>
-      <p>Connecting starts automatic public posting for new eligible lessons and rewritten school questions. Disconnect to stop future uploads. A job already in progress may finish.</p>
+      <p>New lessons and rewritten questions wait for your approval before public posting. Disconnect to stop future uploads. A job already in progress may finish.</p>
       <section className={card}><h2 className="text-xl font-bold">YouTube · @moviydaftaruz</h2>
-      {connected('youtube') || <>
+      {accounts.some(a=>a.platform==='youtube') && <button className={link} onClick={()=>setGoogle(!google)}>Reconnect YouTube</button>}
+      {!google && connected('youtube') || <>
         <ol className="list-decimal space-y-3 pl-5">
           <li>Enable <a className={link} target="_blank" rel="noreferrer" href={'https://console.cloud.google.com/apis/library/youtube.googleapis.com'+project}>YouTube Data API v3</a>.</li>
           <li>In <a className={link} target="_blank" rel="noreferrer" href={'https://console.cloud.google.com/auth/audience'+project}>Audience</a>, add the Google account managing this channel as a test user if the app is in Testing.</li>
@@ -133,10 +135,25 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
       </>}
       </section>
       <section className={card}><h2 className="text-xl font-bold">Recent videos</h2>
+        <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send({action:'lesson',slug:f.get('slug'),n:f.get('n')})}}>
+          <input aria-label="Subject slug" name="slug" defaultValue="matematika" required className="w-36 rounded border p-2"/>
+          <input aria-label="Lesson URL number" name="n" type="number" min="1" required placeholder="No." className="w-20 rounded border p-2"/>
+          <button disabled={busy} className={link}>Add voiced lesson for review</button>
+        </form>
+        <p className="text-sm">Use the subject and number from the lesson URL. Existing videos are never duplicated.</p>
         {!jobs.length && <p>No videos queued yet.</p>}
-        <p className="text-sm">Automatic uploads run in batches of up to three. GitHub checks about every 15 minutes. Rendering and upload take additional time.</p>
+        <p className="text-sm">Automatic uploads run in batches of up to three. Scheduled every 15 minutes, but GitHub may delay runs for hours. Rendering and upload take additional time.</p>
         <a href="https://github.com/BakhtiyorRustamov/quvnoqtest.uz/actions/workflows/social-videos.yml" target="_blank" rel="noreferrer" className={link}>View runs or start a batch on GitHub</a>
         {jobs.map(j => <div key={j.created_at} className="space-y-1 border-t pt-3 text-sm">
+          <h3 className="text-base font-bold">{j.question}</h3>
+          {j.last_error==='Awaiting approval' && <div className="rounded-xl bg-sky-50 p-3">
+            {j.steps ? <form onSubmit={e=>{e.preventDefault();void send({action:'approve',id:j.id,ready:true,kids:new FormData(e.currentTarget).get('kids')==='yes'})}}>
+              <ol className="list-decimal space-y-2 pl-5">{j.steps.map((s,i)=><li key={i}>{s.say}</li>)}</ol>
+              <select required name="kids" aria-label="Audience" defaultValue="" className="my-3 rounded border p-2"><option value="">Choose audience</option><option value="yes">Made for kids</option><option value="no">Not made for kids</option></select>
+              <button disabled={busy} className="m-2 rounded bg-blue-800 p-2 font-bold text-white">Approve public upload</button>
+            </form> : <button disabled={busy} className={link} onClick={()=>send({action:'prepare',id:j.id,ready:false})}>Prepare script for review</button>}
+            <button className="ml-3 text-red-700" disabled={busy} onClick={()=>send({action:'reject',id:j.id,ready:!!j.steps})}>Reject</button>
+          </div>}
           <p className="font-bold">{j.created_at.slice(0,16).replace('T',' ')} UTC · {j.state === 'working' ? 'Processing' : j.state === 'review' ? 'Needs attention' : j.state === 'queued' && j.last_error ? 'Retry queued' : j.state}</p>
           <p>YouTube · {j.youtube_id ? <a target="_blank" rel="noreferrer" className={link} href={'https://studio.youtube.com/video/'+j.youtube_id+'/edit'}>Uploaded · {visibility[j.youtube_id] || 'Check visibility'} · Studio</a> : accounts.some(a => a.platform === 'youtube') ? 'No confirmed upload' : 'Disconnected'}</p>
           <p>Instagram · {j.instagram_id ? 'Published ✓' : accounts.some(a => a.platform === 'instagram') ? 'No confirmed upload' : 'Disconnected'}</p>

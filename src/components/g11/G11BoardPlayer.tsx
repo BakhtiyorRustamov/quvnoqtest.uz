@@ -37,7 +37,8 @@ export default function G11BoardPlayer({
 }) {
   const { play, muted } = useSound();
   // narration follows the app-wide sound toggle in the top bar
-  const voice = !muted;
+  const silentRun = useRef(false);
+  const voice = !muted && !silentRun.current;
   const [phase, setPhase] = useState<'intro' | 'play' | 'done'>('intro');
   const [step, setStep] = useState(-1);
   // the step shown before the current one (the board moves between parts)
@@ -126,9 +127,10 @@ export default function G11BoardPlayer({
       if (!blobs.current.has(url)) {
         blobs.current.set(
           url,
-          fetch(url)
+          fetch(url,{signal:AbortSignal.timeout(15000)})
             .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
             .then((b) => URL.createObjectURL(b))
+            .catch(err=>{blobs.current.delete(url); throw err;})
         );
       }
       return blobs.current.get(url)!;
@@ -136,7 +138,14 @@ export default function G11BoardPlayer({
     [files, slug, lesson.n]
   );
 
+  const epoch = useRef(0);
+  const [waiting,setWaiting] = useState(false);
+  const [failed,setFailed] = useState(false);
+  const [buffering,setBuffering] = useState(false);
   const stopAudio = () => {
+    epoch.current++;
+    pendingAudio.current = null;
+    if (audio.current) audio.current.onerror = null;
     if (audio.current) {
       audio.current.pause();
       audio.current.ontimeupdate = null;
@@ -152,14 +161,22 @@ export default function G11BoardPlayer({
   function playClip(t: Track, i: number, onTime?: (f: number) => void, onDone?: () => void) {
     const p = blobUrl(t, i);
     if (!p) return false;
+    const current = epoch.current;
+    const fail = () => {
+      if(current !== epoch.current) return;
+      setFailed(true);
+      onDone?.();
+    };
     p.then((u) => {
+      if(current !== epoch.current) return;
       const a = audio.current ?? new Audio();
       audio.current = a;
       a.src = u;
       a.ontimeupdate = onTime ? () => a.duration && onTime(a.currentTime / a.duration) : null;
       a.onended = () => onDone?.();
-      a.play().catch(() => onDone?.());
-    }).catch(() => onDone?.());
+      a.onerror = fail;
+      a.play().catch(fail);
+    }).catch(fail);
     blobUrl(t, i + 1)?.catch(() => {}); // prefetch the next step
     return true;
   }
@@ -181,6 +198,7 @@ export default function G11BoardPlayer({
   function show(i: number, t: Track, prev: number = step) {
     stopAudio();
     if (timer.current) clearTimeout(timer.current);
+    setFailed(false);
     setFromStep(prev);
     setStep(i);
     setTrack(t);
@@ -198,7 +216,7 @@ export default function G11BoardPlayer({
         setShown(lines.length);
         setActive(-1);
         timer.current = setTimeout(() => setReady(true), 900);
-        if (voice) playClip('easy', i);
+        if (voice && !silentRun.current) playClip('easy', i);
         return;
       }
       setShown(0);
@@ -233,7 +251,7 @@ export default function G11BoardPlayer({
         });
         timers.current.push(setTimeout(finish, at));
       };
-      if (voice && recorded) {
+      if (voice && !silentRun.current && recorded) {
         const ok = playClip(
           'main',
           i,
@@ -254,13 +272,13 @@ export default function G11BoardPlayer({
     if (st.anim || !st.draw.length) {
       const ms = st.anim ? (t === 'easy' ? 900 : Math.max(1500, animMs(st.anim))) : 900;
       timer.current = setTimeout(() => setReady(true), ms);
-      if (voice) speakStep(t, i);
+      if (voice && !silentRun.current) speakStep(t, i);
       return;
     }
 
     // the main track waits for the board (onDrawn); the simpler replay may show its buttons sooner
     if (t === 'easy') timer.current = setTimeout(() => setReady(true), Math.min(stepMs(st.draw) + 400, 1800));
-    if (voice) {
+    if (voice && !silentRun.current) {
       blobUrl(t, i)?.catch(() => {}); // starts downloading now
       blobUrl(t, i + 1)?.catch(() => {}); // prefetch the next step
       pendingAudio.current = () => speakStep(t, i);
@@ -270,10 +288,35 @@ export default function G11BoardPlayer({
   function start() {
     play('click');
     hapticSelect();
-    ensureTrack('main');
-    setPhase('play');
-    show(0, 'main', -1);
+    if (voice && SUPA && !recorded) {
+      setWaiting(true);
+      ensureTrack('main');
+      return;
+    }
+    begin();
   }
+
+  function begin(silent=false) {
+    silentRun.current = silent;
+    setWaiting(false);
+    const current=++epoch.current;
+    setBuffering(true);
+    const first=voice && !silent ? blobUrl('main',0) : null;
+    if(first) blobUrl('main',1)?.catch(()=>{});
+    void Promise.resolve(first).catch(()=>null).then(()=>{
+      if(current!==epoch.current) return;
+      setBuffering(false);
+      setPhase('play');
+      show(0,'main',-1);
+    });
+  }
+
+  useEffect(()=>{
+    if(!waiting) return;
+    if(recorded || muted) { begin(); return; }
+    const timeout=setTimeout(()=>{setWaiting(false);asked.current.main=false;setFailed(true);},45000);
+    return ()=>clearTimeout(timeout);
+  },[waiting,recorded,muted]);
 
   function next() {
     play('click');
@@ -373,14 +416,16 @@ export default function G11BoardPlayer({
                 {total} {ui.steps} · {lesson.cast ? ui.dialogues : noBoard ? ui.animations : ui.onBoard}
                 {hasAudio ? ` · ${ui.voiced}` : ''}
               </p>
-              <button type="button" onClick={start} className="mt-3 rounded-full px-8 py-3.5 text-lg font-black text-white shadow-card" style={{ background: color }}>
-                {ui.start}
+              <button type="button" disabled={waiting || buffering} onClick={start} className="mt-3 rounded-full px-8 py-3.5 text-lg font-black text-white shadow-card" style={{ background: color }}>
+                {waiting || buffering ? ui.preparing : ui.start}
               </button>
             </div>
           </div>
         )}
       </div>
 
+      {(waiting || buffering || (phase==='intro' && failed)) && <button className="mt-3 w-full font-bold text-sky-800" onClick={()=>begin(true)}>Ovozsiz boshlash</button>}
+      {phase==='play' && failed && <button className="mt-3 w-full font-bold text-sky-800" onClick={()=>show(step,track)}>Ovoz yuklanmadi · Qayta urinish</button>}
       {preparing && !recorded && phase !== 'intro' && (
         <p className="mt-2 text-center text-[13px] font-bold text-ink/50">{ui.preparing}</p>
       )}

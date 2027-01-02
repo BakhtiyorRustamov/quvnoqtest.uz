@@ -35,6 +35,12 @@ export default function G11LessonView({ slug, n, grade = 11 }: { slug: string; n
   const board = getBoardLesson(slug, n);
   // the practice questions open only after the lesson's final picture
   const [quizOpen, setQuizOpen] = useState(false);
+  useEffect(() => {
+    const open = () => { if (location.hash === '#practice') setQuizOpen(true); };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, [slug,n]);
   const quizRef = useRef<HTMLElement | null>(null);
   const pageRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function G11LessonView({ slug, n, grade = 11 }: { slug: string; n
             <p className="mt-4 text-[12px] font-extrabold uppercase tracking-wide text-ink/40">{head}</p>
             <h2 className="font-black leading-tight text-ink text-[clamp(22px,6vw,34px)]">{board.title}</h2>
             <p className="mt-2 font-semibold text-ink/60">{board.lang === 'kaa' ? 'Bul sabaq — temalar boyınsha aralas shınıǵıwlar. Bilimińizdi sınap kóriń!' : t.revisionNote}</p>
-            <section className="mt-6">
+            <section id="practice" className="mt-6">
               <G11Practice questions={board.questions} color={s.color} locale={locale} lang={board.lang} />
               <ScratchNotebook />
             </section>
@@ -96,7 +102,7 @@ export default function G11LessonView({ slug, n, grade = 11 }: { slug: string; n
             }}
           />
           {quizOpen && (
-            <section ref={quizRef} className="mt-10 scroll-mt-4">
+            <section id="practice" ref={quizRef} className="mt-10 scroll-mt-4">
               <h2 className="mb-3 text-2xl font-black text-ink">✍️ {quizTitle}</h2>
               <G11Practice questions={board.questions} color={s.color} locale={locale} lang={board.lang} />
               <ScratchNotebook />

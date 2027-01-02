@@ -6,6 +6,12 @@ import { findInstagramAccount } from '@/lib/instagramConnection';
 import { instagramIssue, graph, googleToken, origin, redirectUri, saveAccount, open, seal } from '@/lib/socialAccounts';
 
 const error = (message: string) => NextResponse.json({ error: message }, { status: 400 });
+import { makeAiBoard } from '@/lib/aiBoard';
+import { getBoardLesson } from '@/content/g11/board';
+import { lessonAudioPrefix } from '@/content/g11/board/types';
+import { readManifest, trackReady } from '@/lib/lab/lessonVoice';
+import { queueVoicedLesson } from '@/lib/socialVideo';
+export const maxDuration = 120;
 const cookie = 'md_google_pending';
 
 export async function POST(req: NextRequest) {
@@ -13,6 +19,36 @@ export async function POST(req: NextRequest) {
   const session = createHash('sha256').update(req.cookies.get(ADMIN_COOKIE)?.value || '').digest('hex');
   try {
     const b = await req.json();
+    if (b.action === 'lesson') {
+      const lesson = getBoardLesson(String(b.slug), Number(b.n));
+      if (!lesson?.steps.length || !/^[a-z0-9-]+$/.test(b.slug)) return error('Check subject slug and lesson number.');
+      const prefix = lessonAudioPrefix(b.slug,lesson.n);
+      const m = await readManifest(prefix);
+      if (!m?.main || !trackReady(m,lesson,'main')) return error('Start this lesson on the site and wait for its narration first.');
+      if (!await queueVoicedLesson(prefix,lesson,m.main.key,m.main.files)) return error('Check publishing settings.');
+      return NextResponse.json({ok:true});
+    }
+    if (['prepare','approve','reject'].includes(b.action)) {
+      const db = sbAdmin();
+      const draft = () => db.from('social_videos');
+      const {data:j} = await draft().select('payload').eq('id',b.id).eq('last_error','Awaiting approval').eq('state','review').single();
+      if (!j || Boolean(j.payload.lesson) !== b.ready) return error('Refresh to see the latest version.');
+      let change:Record<string,unknown> = {last_error:'Rejected'};
+      if (b.action === 'prepare') {
+        if (b.ready) return error('Already prepared');
+        const {lesson} = await makeAiBoard({question:j.payload.question,lang:j.payload.lang,grade:11});
+        change={payload:{...j.payload,lesson}};
+      }
+      if (b.action === 'approve') {
+        if (!b.ready || typeof b.kids !== 'boolean') return error('Review the script and choose the audience.');
+        change={state:'queued',available_at:new Date().toISOString(),last_error:null,attempts:0,payload:{...j.payload,kids:b.kids}};
+      }
+      const update = draft().update(change).eq('id',b.id).eq('state','review').eq('last_error','Awaiting approval')
+        .is('pending',null).is('youtube_id',null).is('instagram_id',null);
+      const {error:failed} = await (b.ready ? update.not('payload->lesson','is',null) : update.is('payload->lesson',null)).select('id').single();
+      if (failed) return error('Draft changed. Refresh and check again.');
+      return NextResponse.json({ok:true});
+    }
     if (b.action === 'disconnect' && ['youtube','instagram'].includes(b.platform)) {
       const { error: err } = await sbAdmin().from('social_connections').delete().eq('platform', b.platform);
       if (err) throw err;

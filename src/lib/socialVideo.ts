@@ -9,15 +9,16 @@ const enabled = async () => process.env.VERCEL_ENV === 'production' && supabaseC
   process.env.SOCIAL_VIDEO_QUEUE !== 'off' && (await activeAccounts().catch(() => [])).length > 0;
 
 async function enqueue(dedupe: string, payload: object) {
-  const { error } = await sbAdmin().from('social_videos').upsert({ dedupe, payload }, { onConflict: 'dedupe', ignoreDuplicates: true });
+  const { error } = await sbAdmin().from('social_videos').upsert({ dedupe, payload, state:'review', last_error:'Awaiting approval' }, { onConflict: 'dedupe', ignoreDuplicates: true });
   if (error) throw new Error(error.code);
+  return true;
 }
 
 export async function queueVoicedLesson(prefix: string, lesson: BoardLesson, key: string, files: string[]) {
   if (!(await enabled())) return;
   try {
     const { title, steps, cast, lang } = lesson;
-    await enqueue('lesson:' + prefix + ':' + key, {
+    return await enqueue('lesson:' + prefix + ':' + key, {
       question: title, lesson: { title, steps, cast }, lang: lang || 'uz',
       audio: files.map(file => prefix + '/' + file), href: '/lesson/' + prefix
     });

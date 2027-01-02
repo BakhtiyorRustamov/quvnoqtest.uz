@@ -46,7 +46,7 @@ export async function account(platform: Platform): Promise<Account> {
 }
 export async function googleToken(params: Record<string, string>) {
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams(params), cache: 'no-store' });
-  if (!r.ok) throw Error('Google authorization failed');
+  if (!r.ok) throw Error((await r.json().catch(()=>({}))).error === 'invalid_grant' ? 'Reconnect YouTube' : 'Google authorization failed');
   return r.json();
 }
 
@@ -89,5 +89,5 @@ export async function youtubeVisibility(ids: string[]): Promise<Record<string, s
       else if (['private','public','unlisted'].includes(privacy)) result[item.id] = privacy + (upload === 'uploaded' ? ' · processing' : '');
     }
     return result;
-  } catch { return {}; }
+  } catch (e) { return e instanceof Error && e.message==='Reconnect YouTube' ? Object.fromEntries(ids.map(id=>[id,'Reconnect YouTube'])) : {}; }
 }

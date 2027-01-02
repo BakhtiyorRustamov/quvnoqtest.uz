@@ -44,13 +44,17 @@ export async function POST(req: Request) {
             continue;
           }
         }
+        if (claimed && (!claimed.payload?.lesson || typeof claimed.payload.kids !== 'boolean')) {
+          await db.from('social_videos').update({state:'review',lease:null,last_error:'Awaiting approval'}).eq('id',claimed.id).eq('lease',claimed.lease);
+          continue;
+        }
         return json({ job: claimed, platforms, storage: process.env.NEXT_PUBLIC_SUPABASE_URL });
       }
       return json({job:null});
     }
     if (!id || !lease) return json({}, 400);
     const current = () => db.from('social_videos');
-    const { data: job } = await current().select('pending,attempts,youtube_id,instagram_id,last_error').eq('id',id).eq('lease',lease).eq('state','working').single();
+    const { data: job } = await current().select('payload,pending,attempts,youtube_id,instagram_id,last_error').eq('id',id).eq('lease',lease).eq('state','working').single();
     if (!job) return json({}, 409);
     const object = id + '-' + lease + '.mp4';
     const patch = async (fields: Record<string, unknown>) => {
@@ -74,8 +78,8 @@ export async function POST(req: Request) {
       const token = await googleToken({ client_id: a.client_id, client_secret: a.client_secret, refresh_token: a.refresh_token, grant_type: 'refresh_token' });
       const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
         method:'POST', headers: { Authorization:'Bearer '+token.access_token,'Content-Type':'application/json','X-Upload-Content-Type':'video/mp4','X-Upload-Content-Length':String(bytes) },
-        body: JSON.stringify({ snippet: { title: meta.title, description: meta.description.replace(/[<>]/g,'').slice(0,4400), tags:meta.tags, categoryId:'27', defaultLanguage:meta.lang || 'uz' },
-          status: { privacyStatus:'public', selfDeclaredMadeForKids:a.kids } })
+        body: JSON.stringify({ snippet: { title: meta.title, description: (job.payload.href ? meta.description : 'Mashq · https://www.moviydaftar.uz/mashq/'+id+'\n\n'+meta.description).replace(/[<>]/g,'').slice(0,4400), tags:meta.tags, categoryId:'27', defaultLanguage:meta.lang || 'uz' },
+          status: { privacyStatus:'public', selfDeclaredMadeForKids:job.payload.kids } })
       });
       const url = init.headers.get('location');
       if (!init.ok || !url) throw Error();

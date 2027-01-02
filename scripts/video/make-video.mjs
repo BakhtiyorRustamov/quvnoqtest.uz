@@ -59,7 +59,7 @@ function caption(item) {
   const l = item.lesson;
   const title = [item.question, item.audio ? 'MoviyDaftar.uz' : 'SI ustoz tushuntiradi'].join(' | ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
   const body = [
-    item.href ? 'https://www.moviydaftar.uz' + item.href : l.title,
+    item.href ? 'Mashqlar · https://www.moviydaftar.uz' + item.href + '?from=youtube#practice' : l.title,
     '',
     ...l.steps.map((s, i) => `${i + 1}. ${s.say}`),
     '',
