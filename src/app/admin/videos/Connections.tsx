@@ -28,6 +28,7 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
   }, [pending, router]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [audiences, setAudiences] = useState<Record<string, 'yes' | 'no'>>({});
   const once = useRef(false);
   async function send(body: object) {
     setBusy(true);
@@ -146,13 +147,22 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
         {!jobs.length && <p>No videos queued yet.</p>}
         <p className="text-sm">Automatic uploads run in batches of up to three. Scheduled every 15 minutes, but GitHub may delay runs for hours. Rendering and upload take additional time.</p>
         <a href="https://github.com/BakhtiyorRustamov/quvnoqtest.uz/actions/workflows/social-videos.yml" target="_blank" rel="noreferrer" className={link}>View runs or start a batch on GitHub</a>
-        {jobs.map(j => <div key={j.created_at} className="space-y-1 border-t pt-3 text-sm">
+        {jobs.map(j => <div key={j.id} className="space-y-1 border-t pt-3 text-sm">
           <h3 className="text-base font-bold">{j.question}</h3>
           {j.last_error==='Awaiting approval' && <div className="rounded-xl bg-sky-50 p-3">
-            {j.steps ? <form onSubmit={e=>{e.preventDefault();void send({action:'approve',id:j.id,ready:true,kids:new FormData(e.currentTarget).get('kids')==='yes'})}}>
+            {j.steps ? <form onSubmit={e=>{e.preventDefault();const audience=audiences[j.id];if (!audience || busy) return;void send({action:'approve',id:j.id,ready:true,kids:audience==='yes'})}}>
               <ol className="list-decimal space-y-2 pl-5">{j.steps.map((s,i)=><li key={i}>{s.say}</li>)}</ol>
-              <select required name="kids" aria-label="Audience" defaultValue="" className="my-3 rounded border p-2"><option value="">Choose audience</option><option value="yes">Made for kids</option><option value="no">Not made for kids</option></select>
-              <button disabled={busy} className="m-2 rounded bg-blue-800 p-2 font-bold text-white">Approve public upload</button>
+              <fieldset className="my-4 space-y-2">
+                <legend className="mb-1 font-bold">Audience</legend>
+                <p className="text-sm text-slate-700">Choose according to the video's intended audience, not whether you want comments enabled.</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {([['yes', 'Made for kids'], ['no', 'Not made for kids']] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={audiences[j.id]===value} disabled={busy} onClick={()=>setAudiences(prev=>({...prev,[j.id]:value}))} className={'min-h-12 cursor-pointer rounded-lg border-2 px-3 py-3 text-left font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800 disabled:cursor-not-allowed '+(audiences[j.id]===value?'border-blue-800 bg-blue-100 text-blue-900':'border-slate-300 bg-white text-slate-800 hover:border-blue-500')}>
+                    {audiences[j.id]===value ? '✓ ' : ''}{label}
+                  </button>)}
+                </div>
+                {!audiences[j.id] && <p className="text-sm text-slate-600">Select an audience to enable approval.</p>}
+              </fieldset>
+              <button type="submit" disabled={busy || !audiences[j.id]} className="my-2 rounded bg-blue-800 p-2 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Approve public upload</button>
             </form> : <button disabled={busy} className={link} onClick={()=>send({action:'prepare',id:j.id,ready:false})}>Prepare script for review</button>}
             <button className="ml-3 text-red-700" disabled={busy} onClick={()=>send({action:'reject',id:j.id,ready:!!j.steps})}>Reject</button>
           </div>}
