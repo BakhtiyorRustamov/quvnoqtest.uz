@@ -18,6 +18,7 @@ const card = 'my-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sp
 export default function Connections({ signedIn, accounts, jobs = [], visibility = {}, instagramWarning }: Props) {
   const router = useRouter();
   const [google,setGoogle]=useState(false);
+  const [consent,setConsent]=useState(false);
   const [renew, setRenew] = useState(false);
   const pending = jobs.some(j => j.state === 'working' || j.state === 'queued');
   useEffect(() => {
@@ -66,8 +67,11 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
     {!signedIn ? !busy && <a className={link} href="/admin/login">Sign in to admin, then choose Videos</a> : <>
       <p>New lessons and rewritten questions wait for your approval before public posting. Disconnect to stop future uploads. A job already in progress may finish.</p>
       <section className={card}><h2 className="text-xl font-bold">YouTube · @moviydaftaruz</h2>
+      <p className="text-sm">Google authorization uses YouTube upload and read-only access to confirm your channel, upload approved videos, and check upload visibility. Encrypted refresh tokens are stored on the server. You can disconnect or revoke access in <a href="https://security.google.com/settings/security/permissions" className={link}>Google Account permissions</a>.</p>
+      <label className="block rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} className="mr-2" /> I agree to the <a className={link} href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>, <a className={link} href="/terms" target="_blank" rel="noreferrer">Terms of Service</a> and <a className={link} href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a>.</label>
+      <details className="rounded-xl bg-blue-50 p-3 text-sm"><summary className="cursor-pointer font-bold">Google branding verification</summary><ol className="mt-2 list-decimal space-y-2 pl-5"><li>Verify moviydaftar.uz in <a className={link} href="https://search.google.com/search-console" target="_blank" rel="noreferrer">Search Console</a> using a Google Cloud project owner or editor account.</li><li>In <a className={link} href={'https://console.cloud.google.com/auth/branding'+project} target="_blank" rel="noreferrer">Branding</a>, enter https://www.moviydaftar.uz/ as homepage, https://www.moviydaftar.uz/privacy as privacy policy, and https://www.moviydaftar.uz/terms as terms. Authorized domain is moviydaftar.uz.</li><li>Wait for Google to recognize domain ownership, then resubmit branding and complete any additional verification Google requests.</li></ol></details>
       {Object.values(visibility).includes('Reconnect YouTube') && <p role="alert" className="font-bold text-red-700">Google authorization expired or was revoked. Reconnect YouTube before uploading.</p>}
-      {accounts.some(a=>a.platform==='youtube') && <button className={link} disabled={busy} onClick={()=>send({action:'renewGoogle'})}>Reconnect YouTube</button>}
+      {accounts.some(a=>a.platform==='youtube') && <button className={link} disabled={busy || !consent} onClick={()=>send({action:'renewGoogle',consent})}>Reconnect YouTube</button>}
       {accounts.some(a=>a.platform==='youtube') && <button className={link} onClick={()=>setGoogle(!google)}>Change OAuth client</button>}
       {!google && connected('youtube') || <>
         <ol className="list-decimal space-y-3 pl-5">
@@ -87,11 +91,11 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
           try {
             const file = form.get('json') as File;
             const { web } = JSON.parse(await file.text());
-            await send({ action: 'google', web });
+            await send({ action: 'google', web, consent });
           } catch { setMessage('Select the original JSON file downloaded from Google.'); }
         }}>
           <input type="file" className="block w-full" name="json" accept=".json" required />
-          <button disabled={busy} className={button}>Connect YouTube</button>
+          <button disabled={busy || !consent} className={button}>Connect YouTube</button>
         </form>
       </>}
       </section>
@@ -161,3 +165,4 @@ export default function Connections({ signedIn, accounts, jobs = [], visibility 
     </>}
   </main>;
 }
+

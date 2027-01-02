@@ -360,7 +360,7 @@ export default function Landing() {
         )}
 
         {/* ---- Footer ---- */}
-        {active && <SiteFooter />}
+        <SiteFooter />
 
         {/* ---- Grade → subjects book (existing flow preserved) ---- */}
         <AnimatePresence>
@@ -516,3 +516,4 @@ export default function Landing() {
     </LayoutGroup>
   );
 }
+

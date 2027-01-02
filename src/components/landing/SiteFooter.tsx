@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CONTACT_TELEGRAM_URL } from '@/lib/contact';
 
 /* Task 6 — bold brand-orange footer. */
@@ -23,6 +23,7 @@ function Social({ label, d, href }: { label: string; d: string; href: string }) 
 
 export default function SiteFooter() {
   const t = useTranslations('landing');
+  const locale = useLocale();
 
   return (
     <footer className="relative overflow-hidden text-ink" style={{ background: 'linear-gradient(180deg,#ffb347,#f39a1f)' }}>
@@ -39,6 +40,14 @@ export default function SiteFooter() {
         <p className="mt-6 max-w-md font-bold text-ink/75">{t('footer.tagline')}</p>
 
 
+        <div className="mt-8 max-w-3xl space-y-3 text-sm font-semibold text-ink">
+          <p>{locale === 'en' ? 'MoviyDaftar.uz offers school lessons, interactive exercises, mock national certificate tests and an AI tutor. Our administrator uses Google authorization to publish approved lessons to the MoviyDaftar YouTube channel and check upload status.' : locale === 'ru' ? 'MoviyDaftar.uz — школьные уроки, интерактивные упражнения, пробные тесты и ИИ-помощник. Администратор использует авторизацию Google для публикации одобренных уроков на YouTube-канале MoviyDaftar и проверки статуса загрузки.' : 'MoviyDaftar.uz — maktab darslari, interaktiv mashqlar, Milliy Sertifikatga tayyorlov testlari va SI yordamchi. Administrator tasdiqlangan ta’lim videolarini MoviyDaftar YouTube kanaliga yuklash va ularning holatini tekshirish uchun Google ruxsatidan foydalanadi.'}</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
+            <a className="underline underline-offset-4" href="/privacy">{locale === 'en' ? 'Privacy Policy' : locale === 'ru' ? 'Политика конфиденциальности' : 'Maxfiylik siyosati'}</a>
+            <a className="underline underline-offset-4" href="/terms">{locale === 'en' ? 'Terms of Service' : locale === 'ru' ? 'Условия использования' : 'Foydalanish shartlari'}</a>
+          </nav>
+        </div>
+
         <div className="mt-12 flex flex-col items-start justify-between gap-6 border-t border-ink/15 pt-8 sm:flex-row sm:items-center">
           <div className="flex gap-3">
             <Social href={CONTACT_TELEGRAM_URL} label="Telegram" d="M21.9 4.3 18.6 20c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9-8.1c.4-.3-.1-.5-.6-.2L6.4 13.6l-4.8-1.5c-1-.3-1-1 .2-1.5l18.7-7.2c.9-.3 1.6.2 1.4 1z" />
@@ -52,3 +61,4 @@ export default function SiteFooter() {
     </footer>
   );
 }
+

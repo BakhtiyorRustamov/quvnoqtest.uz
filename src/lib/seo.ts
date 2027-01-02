@@ -214,6 +214,8 @@ export function breadcrumb(items: [string, string][]) {
 export function sitemapEntries(): { path: string; priority: number; freq: 'daily' | 'weekly' | 'monthly' }[] {
   const out: { path: string; priority: number; freq: 'daily' | 'weekly' | 'monthly' }[] = [
     { path: '/', priority: 1, freq: 'weekly' },
+    { path: '/privacy', priority: 0.3, freq: 'monthly' },
+    { path: '/terms', priority: 0.3, freq: 'monthly' },
     { path: '/dashboard/g11', priority: 0.9, freq: 'weekly' },
     { path: '/leaderboard', priority: 0.3, freq: 'daily' }
   ];
@@ -228,3 +230,4 @@ export function sitemapEntries(): { path: string; priority: number; freq: 'daily
 
 /** <script type="application/ld+json"> payload (escape "<" so it can't close the tag). */
 export const ldJson = (data: unknown) => ({ __html: JSON.stringify(data).replace(/</g, '\\u003c') });
+

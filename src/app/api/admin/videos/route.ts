@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
       const { error: err } = await sbAdmin().from('social_connections').delete().eq('platform', b.platform);
       if (err) throw err;
     } else if (b.action === 'google' || b.action === 'renewGoogle') {
+      if (b.consent !== true) return error('Please accept the privacy policy and terms before authorizing YouTube.');
       if(b.action==='renewGoogle'){
         const saved=await account('youtube');
         if(!('refresh_token' in saved))return error('Connect YouTube first.');
@@ -107,3 +108,4 @@ export async function POST(req: NextRequest) {
     return error('Could not connect. Check permissions and try again with a fresh authorization.');
   }
 }
+
